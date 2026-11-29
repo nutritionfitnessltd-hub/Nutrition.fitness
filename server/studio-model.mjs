@@ -1,3 +1,4 @@
+import {checkedVideo} from './checked-video-file.mjs';
 import {articleMediaIssues} from './worker-drafts.mjs';
 import { HttpError } from './platform.mjs';
 import {isNewsletterContent} from './studio-newsletter-type.mjs';
@@ -105,7 +106,7 @@ export function issues(record,records){
   const required={
     programme:['purpose','audience'],stage:['entryCriteria','exitCriteria'],structure:['spacing','weeks'],
     session:['warmup','blocks','cooldown'],exercise:['movement','equipment','instructions','cues'],
-    recipe:['ingredients','instructions'],mealplan:['days'],course:['outcome'],lesson:['body'],article:['body'],
+    recipe:['ingredients','instructions'],mealplan:['days'],course:['outcome'],lesson:checkedVideo(record)?[]:['body'],article:['body'],
     communication:['channel','trigger','timing','body'],campaign:['body'],workflow:['trigger','steps'],asset:['brief']
   };
   const productAsset=record.kind==='asset'&&d.productAsset===true;
