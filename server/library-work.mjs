@@ -284,7 +284,7 @@ export async function handleLibraryWork(req,res,{env,load,params,apiFactory=plat
       if(req.method==='POST'&&!['content-save','content-comment','content-review','workout-inline-save','workout-days-save','project-save','task-save','task-add','task-attach','update','content-create','import-preview','import-save'].includes(f.action))return writePage(copyResponse(res,id),403,'<p role="alert">This action is unavailable in the working copy.</p>',copy.actor,'home');
       const safeEnv=Object.fromEntries(['NUFI_LIBRARY_CATALOGUE_KEY','SUPABASE_URL','SUPABASE_ANON_KEY','SUPABASE_SERVICE_ROLE_KEY','SITE_URL'].filter(k=>env[k]).map(k=>[k,env[k]]));
       const next=new URLSearchParams(params);next.delete('accountPreview');
-      return handleLibraryWork(req,copyResponse(res,id,copy.actor.access),{env:safeEnv,load,params:next,apiFactory:()=>copy.api,copyActor:copy.actor,fetcher:async()=>{throw new HttpError(403,'External actions are unavailable in the working copy.');}});
+      return handleLibraryWork(req,copyResponse(res,id,copy.actor.access),{env:safeEnv,load,params:next,apiFactory:()=>copy.api,copyActor:{...copy.actor,financePreview:true},fetcher:async()=>{throw new HttpError(403,'External actions are unavailable in the working copy.');}});
     }
     if(studio==='account'){
       if(req.method==='POST'){

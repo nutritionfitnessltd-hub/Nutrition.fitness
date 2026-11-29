@@ -1,3 +1,4 @@
+import {financeRequest,financePage,financeAuthorized} from './private-finance.mjs';
 import {offeringReviewPage,offeringReviewAction,approvedOffering,offeringPanel} from './offering-review.mjs';
 import {projectTemplatesPage,saveProjectTemplate} from './studio-project-templates.mjs';
 import {handleTeamMessages} from './team-messages.mjs';
@@ -98,6 +99,11 @@ export async function handleStudio(req,res,{params,actor,api,load,env,fetcher=fe
   let data,meta;
   const f=typeof req.body==='string'?Object.fromEntries(new URLSearchParams(req.body)):req.body||{};
   try{
+    if(section==='finance'){
+      financeAuthorized(actor,params);
+      if(await financeRequest(req,res,{actor,api,params}))return;
+      return write(res,200,financePage(),'finance',actor,{});
+    }
     authorizeStudioRequest(actor,section,req.method,f,params);
     if(actor.role!=='admin'&&(section==='product-figures'||section==='product'&&params.get('tab')==='costs'))throw new HttpError(403,'An administrator can manage supplier costs.');
     if(Buffer.byteLength(JSON.stringify(f))>((section==='task'&&f.action==='task-file-upload'||section==='messages'&&f.action==='message-file-upload')?2900000:1200000))throw new HttpError(413,'Import a smaller section of this document.');
