@@ -1,3 +1,5 @@
+import {productionRowLinks} from '../server/studio-production-tracker.mjs';
+import {issues} from '../server/studio-model.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -179,4 +181,15 @@ test('video source check is explicit, revision guarded and saved atomically with
  await assert.rejects(reviewDecision(params,{...fields,sourceChecked:'yes',videoSha256:'b'.repeat(64)},f.data,f.api),/export changed/);assert.equal(f.writes,0);
  await assert.rejects(reviewDecision(params,{...fields,sourceChecked:'yes',videoSha256:''},f.data,f.api),/Compare the imported content/);assert.equal(f.writes,0);
  const result=await reviewDecision(params,{...fields,sourceChecked:'yes'},f.data,f.api);assert.equal(f.writes,1);assert.equal(result.record.status,'Approved');assert.deepEqual(result.record.source,{id:'catalogue:original',needsChecking:false});assert.equal(result.record.reviewFeedback[0].videoReview.sourceChecked,true);assert.equal(r.source.needsChecking,true);
+});
+
+test('checked video-only lessons show the source checkbox and approve without invented body text',async()=>{
+ const f=fixture(),sha='a'.repeat(64),r=f.data.byId.get('worker:sample');r.kind='lesson';r.fields.body='';r.source={id:'catalogue:original',needsChecking:true};r.fields.production={files:[{name:'Boxing.mp4',url:'https://nutritionfitness.sharepoint.com/sites/Nutrition.fitness/Boxing.mp4',bytes:10,sha256:sha}]};
+ assert.match(productionRowLinks({record:r,status:'Awaiting review'},f.data),/name="sourceChecked"/);
+ const posted={action:'review-decision',decision:'approve',revision:'1',reviewId:randomUUID(),videoSha256:sha};
+ await assert.rejects(reviewDecision(params,posted,f.data,f.api),/Compare the imported content/);assert.equal(f.writes,0);
+ const result=await reviewDecision(params,{...posted,sourceChecked:'yes'},f.data,f.api);assert.equal(result.record.status,'Approved');assert.equal(result.record.fields.body,'');assert.equal(result.record.reviewFeedback[0].videoReview.sourceChecked,true);
+});
+test('ordinary text lessons and unchecked media still require a body',()=>{
+ for(const files of [[],[{url:'https://example.com/video.mp4',bytes:10,sha256:'a'.repeat(64)}],[{url:'https://nutritionfitness.sharepoint.com/video.mp4',bytes:0,sha256:'a'.repeat(64)}],[{url:'https://nutritionfitness.sharepoint.com/video.mp4',bytes:10,sha256:'missing'}]])assert.ok(issues({kind:'lesson',fields:{body:'',production:{files}}},[]).includes('Add body.'));
 });

@@ -3,10 +3,8 @@ import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import {HttpError} from './platform.mjs';
 import {readable} from './studio-store.mjs';
-import {productionFileUrl} from './production-file-links.mjs';
-export function checkedVideo(record,sha){
- return (record.fields?.production?.files||[]).find(f=>f.bytes>0&&/^[a-f0-9]{64}$/.test(f.sha256||'')&&(!sha||sha===f.sha256)&&/\.mp4(?:$|\?)/i.test(productionFileUrl(f.url))&&new URL(f.url).hostname==='nutritionfitness.sharepoint.com');
-}
+import {checkedVideo} from './checked-video-file.mjs';
+export {checkedVideo} from './checked-video-file.mjs';
 
 export const videoReviewPath=sha=>'nutrition-library/video-review/v1/'+sha+'.mp4';
 export function videoRange(value,size){
