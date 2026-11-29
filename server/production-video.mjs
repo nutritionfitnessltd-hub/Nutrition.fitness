@@ -18,7 +18,10 @@ export function videoRange(value,size){
 export async function productionVideoSource(req,res,params,data,env={},fetchFile=get,headFile=head){
  if(!['GET','HEAD'].includes(req.method))throw new HttpError(405,'Use GET to play a video.');
  const r=readable(data,params.get('id')),sha=params.get('sha'),file=checkedVideo(r,sha);
- if(!/^[a-f0-9]{64}$/.test(sha||'')||Number(params.get('revision'))!==r.revision||!file)throw new HttpError(409,'This export has changed. Reopen the project before watching.');
+ // Reading an unchanged, currently checked file survives metadata-only revisions.
+ // Approval submissions still require the current record revision.
+ const revision=Number(params.get('revision'));
+ if(!/^[a-f0-9]{64}$/.test(sha||'')||!Number.isSafeInteger(revision)||revision<1||revision>r.revision||!file)throw new HttpError(409,'This export has changed. Reopen the project before watching.');
  if(!env.BLOB_READ_WRITE_TOKEN)throw new HttpError(503,'Private video playback is not configured.');
  const range=videoRange(req.headers?.range||req.headers?.Range,file.bytes);
  res.setHeader('Cache-Control','private, no-store');res.setHeader('Accept-Ranges','bytes');res.setHeader('X-Content-Type-Options','nosniff');
