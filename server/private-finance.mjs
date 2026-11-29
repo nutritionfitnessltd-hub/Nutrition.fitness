@@ -1,3 +1,4 @@
+import {latestUsdGbp} from './finance-fx.mjs';
 import {randomUUID} from 'node:crypto';
 import {HttpError} from './platform.mjs';
 import {canUseFinance} from './finance-access.mjs';
@@ -9,11 +10,12 @@ export function financeAuthorized(actor,params=new URLSearchParams()){
 }
 const uuid=value=>/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value||'');
 function sameOrigin(req){const origin=req.headers?.origin,host=req.headers?.host;if(!origin||!host)throw new HttpError(403,'Open Finance in the app before saving.');try{if(new URL(origin).host!==host)throw Error();}catch{throw new HttpError(403,'Open Finance in the app before saving.');}}
-export async function financeRequest(req,res,{actor,api,params}){
+export async function financeRequest(req,res,{actor,api,params,fetcher=fetch}){
  financeAuthorized(actor,params);res.setHeader('Cache-Control','private, no-store, max-age=0');res.setHeader('X-Robots-Tag','noindex, nofollow');res.setHeader('Referrer-Policy','no-referrer');
- if(req.method==='GET'&&params.get('format')!=='json')return false;
+ if(req.method==='GET'&&!['json','fx'].includes(params.get('format')))return false;
  res.setHeader('Content-Type','application/json; charset=utf-8');
  try{
+  if(req.method==='GET'&&params.get('format')==='fx'){const rate=await latestUsdGbp(fetcher);res.statusCode=200;res.end(JSON.stringify(rate));return true;}
   if(req.method==='GET'){const rows=await api(table+'?select=id,name,payload,revision,updated_at&order=updated_at.desc&limit=100',{service:true});res.statusCode=200;res.end(JSON.stringify({scenarios:rows}));return true;}
   if(req.method!=='POST')throw new HttpError(405,'Use GET or POST.');sameOrigin(req);
   const f=typeof req.body==='string'?JSON.parse(req.body):req.body;

@@ -101,7 +101,7 @@ export async function handleStudio(req,res,{params,actor,api,load,env,fetcher=fe
   try{
     if(section==='finance'){
       financeAuthorized(actor,params);
-      if(await financeRequest(req,res,{actor,api,params}))return;
+      if(await financeRequest(req,res,{actor,api,params,fetcher}))return;
       return write(res,200,financePage(),'finance',actor,{});
     }
     authorizeStudioRequest(actor,section,req.method,f,params);
@@ -500,3 +500,5 @@ export async function handleStudio(req,res,{params,actor,api,load,env,fetcher=fe
     return write(res,error instanceof HttpError?error.status:503,body,section,actor,meta);
   }
 }
+
+
