@@ -96,3 +96,15 @@ test('social views survive the hosting library view parameter and newsletters re
  const data=f.data();data.items.push({id:'fixture-newsletter',kind:'newsletter',title:'Existing newsletter',status:'Draft',createdBy:f.admin.id,fields:{}});
  assert.match(socialPage(new URLSearchParams({view:'library',socialView:'assets',socialContent:'newsletters'}),data,{}),/Existing newsletter/);
 });
+
+test('shared schedule includes newsletter plans, unscheduled drafts and filters without changing saved content',async()=>{
+ const f=fixture();await changeSocial(f.fields,f.data(),f.api);const data=f.data();
+ const newsletter={id:'newsletter-calendar',kind:'newsletter',title:'Weekly newsletter',status:'Approved',revision:3,approval:{revision:3},createdBy:f.admin.id,fields:{},ghlDraftPlan:{state:'scheduled',scheduledAt:'2026-12-10T10:00:00Z',revision:3}};
+ data.items.push(newsletter,{...newsletter,id:'unscheduled-newsletter',title:'Unscheduled newsletter',ghlDraftPlan:null});
+ const before=JSON.stringify(data.items);let html=socialPage(new URLSearchParams({month:'2026-12',view:'library'}),data,{});
+ assert.match(html,/social-newsletter-card/);assert.match(html,/GHL draft/);assert.match(html,/Weekly newsletter/);assert.match(html,/Unscheduled newsletter/);assert.match(html,/10:00/);assert.equal(JSON.stringify(data.items),before);
+ html=socialPage(new URLSearchParams({month:'2026-12',channel:'Newsletter'}),data,{});assert.match(html,/Weekly newsletter/);assert.doesNotMatch(html,/Fixture post/);
+ html=socialPage(new URLSearchParams({month:'2026-11'}),data,{});assert.doesNotMatch(html,/Weekly newsletter/);
+ newsletter.ghlDraftPlan.revision=2;html=socialPage(new URLSearchParams({month:'2026-12'}),data,{});assert.doesNotMatch(html,/Newsletter · GHL draft/);
+ const outsider={...data,actor:f.outsider,assigned:new Set()};assert.doesNotMatch(socialPage(new URLSearchParams({month:'2026-12'}),outsider,{}),/Weekly newsletter/);
+});
