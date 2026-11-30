@@ -77,3 +77,13 @@ test('campaign fields and hashtags round-trip without rewriting the caption or l
  html=socialPage(new URLSearchParams({id:r.id,edit:'1'}),f.data(),{});for(const name of ['hashtags','creativeBrief','notes','callToAction','hook','pillar','funnel','primaryKeyword','secondaryKeywords','formatDetail'])assert.ok(html.includes('name="'+name+'"'));
  const saved=f.rows.get(r.id);saved.payload.fields.importSource={sheet:'Fixture',row:2};r=await changeSocial({...fields,id:r.id,revision:r.revision,caption:'Updated draft caption'},f.data(),f.api);assert.deepEqual(r.fields.importSource,{sheet:'Fixture',row:2});assert.equal(r.fields.socialPost.hashtags,fields.hashtags);assert.equal(r.status,'Draft');
 });
+
+test('asset library only shows readable posts and links uploads to the existing post',async()=>{
+ const f=fixture(),r=await changeSocial({...f.fields,title:'<Private creative>'},f.data(),f.api);
+ let html=socialPage(new URLSearchParams({view:'assets'}),f.data(),{});
+ assert.match(html,/Social media assets/);assert.match(html,/&lt;Private creative&gt;/);assert.match(html,/No assets uploaded yet/);assert.match(html,/#social-assets/);
+ html=socialPage(new URLSearchParams({view:'assets'}),f.data(f.outsider),{});assert.doesNotMatch(html,/Private creative/);
+ const stored=f.rows.get(r.id);stored.payload.fields.socialPost.files=[{id:randomUUID(),type:'image/png',name:'preview.png',bytes:1024}];
+ html=socialPage(new URLSearchParams({view:'assets'}),f.data(),{});assert.match(html,/preview.png/);assert.match(html,/1 assets/);assert.match(html,/Draft/);
+ assert.doesNotMatch(socialPage(new URLSearchParams({view:'assets',status:'Approved'}),f.data(),{}),/preview.png/);
+});
