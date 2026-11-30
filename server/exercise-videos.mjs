@@ -3,7 +3,7 @@ import {canAccess,canReadContent} from './library-permissions.mjs';
 import {productionRowLinks} from './studio-production-tracker.mjs';
 import {checkedVideo} from './checked-video-file.mjs';
 import {esc,url,button,heading} from './studio-ui.mjs';
-const workoutCovers={"21 Day Yoga Challenge":"/workout-covers/yoga-challenge.svg","Boxing Program":"/workout-covers/boxing.svg","Chair Workout Program":"/workout-covers/chair-workout.svg","Core & Abs Workout Program":"/workout-covers/core-abs.svg","Mini Gentle Chair Yoga":"/workout-covers/chair-yoga.svg","The Bootylicious Program":"/workout-covers/bootylicious.svg","Yoga Journey":"/workout-covers/yoga-journey.svg"};
+const workoutCovers={"21 Day Yoga Challenge":"/workout-covers/yoga-challenge.jpg","Boxing Program":"/workout-covers/boxing.jpg","Chair Workout Program":"/workout-covers/chair-workout.jpg","Core & Abs Workout Program":"/workout-covers/core-abs.jpg","Mini Gentle Chair Yoga":"/workout-covers/chair-yoga.jpg","The Bootylicious Program":"/workout-covers/bootylicious.jpg","Yoga Journey":"/workout-covers/yoga-journey.jpg"};
 const types={file:'Original MP4',template:'Exercise template',workout:'Workout template',reference:'External reference',folder:'Source folder'};
 const sourceLink=value=>{try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return '';}};
 const storageFolder=value=>{try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&u.hostname==='nutritionfitness.sharepoint.com'&&u.pathname.startsWith('/sites/Nutrition.fitness/')?u.href:'';}catch{return '';}};
