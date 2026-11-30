@@ -11,3 +11,5 @@
 .social-assets-library .social-asset-grid img,.social-assets-library .social-asset-grid video{height:240px;max-height:240px;object-fit:contain}
 
 .social-newsletter-card{border-left-color:#99642f;background:#fffcf7}.social-newsletter-card:hover{background:#faf0e1}
+
+.social-newsletter-entry{margin:8px 0}.social-newsletter-entry .social-card{margin:0 0 4px}.social-newsletter-entry>.btn{font-size:12px;padding:5px 8px}
