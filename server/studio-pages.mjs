@@ -96,6 +96,7 @@ export function library(params,data,meta={}){
   data={...data,items:data.items.filter(r=>!isPendingStagedRecipe(r))};
   const worker=Object.hasOwn(workerNames,params.get('worker'))?params.get('worker'):'';
   if(worker)data={...data,items:workerContent(data,worker)};
+  const workout=r=>r.fields?.workoutVideo||(r.kind==='lesson'&&data.byId.get(r.fields?.courseId)?.fields?.isWorkoutCollection);
   const mine=params.get('view')==='mine';
   if(mine)data={...data,items:data.items.filter(r=>r.createdBy===data.actor.id)};
   const bucket=['published','drafts','checked'].includes(params.get('bucket'))?params.get('bucket'):'all';
@@ -106,14 +107,14 @@ export function library(params,data,meta={}){
   if(supportKinds.has(kind)&&!q&&!state&&!worker&&!mine)return supportingLibrary(params,data,kind);
   if(!worker&&!exercise&&!kind&&!q&&!state&&!['all','mine'].includes(params.get('view'))){
     const counts=new Map();
-    for(const r of data.items)if(r.status!=='Archived'){const type=isNewsletterContent(r)?'newsletter':r.kind;counts.set(type,(counts.get(type)||0)+1);}
+    for(const r of data.items)if(r.status!=='Archived'&&!r.fields?.isWorkoutCollection){const type=workout(r)?'session':isNewsletterContent(r)?'newsletter':r.kind;counts.set(type,(counts.get(type)||0)+1);}
     return heading('Content library','Your working content.',(canAccess(data.actor,'studio')?button('Add content',url('create',{view:'daily'}),true)+button('My content',url('library',{view:'mine'})):'')+(canAccess(data.actor,'originals')?button('Browse original collections',url('workspace-archive',{tab:'originals'})):''))+lifecycle+
       '<form class="studio-filters" action="/content-library/">'+hidden('work','1')+hidden('studio','library')+hidden('view','all')+hidden('bucket',bucket)+hidden('worker',worker)+input('q','Search all content','','search')+'<button>Search</button>'+button('Browse all content',url('library',{view:'all',bucket}))+'</form>'+
       typeCards(contentSections,counts,bucket)+
       '<details class="panel"><summary>Supporting content and shared resources</summary>'+typeCards(Object.entries(collections).filter(([id])=>!contentSections.some(([key])=>key===id)).map(([id,[title]])=>[id,title]),counts,bucket)+'</details>';
 
   }
-  const matchesKind=r=>!kind||(kind==='newsletter'?isNewsletterContent(r):r.kind===kind&&(kind!=='communication'||!isNewsletterContent(r)));
+  const matchesKind=r=>kind==='course'?r.kind==='course'&&!r.fields?.isWorkoutCollection:kind==='lesson'?r.kind==='lesson'&&!workout(r):kind==='session'?(r.kind==='session'||workout(r)):!kind||(kind==='newsletter'?isNewsletterContent(r):r.kind===kind&&(kind!=='communication'||!isNewsletterContent(r)));
   let rows=data.items.filter(r=>!['settings','programme-family'].includes(r.kind)&&(exercise?['exercise','activity'].includes(r.kind)&&(!kind||r.kind===kind):matchesKind(r))&&(!state?r.status!=='Archived':r.status===state));
   if(kind==='programme'){
     if(!q&&!state&&['all','drafts'].includes(bucket))rows=data.items.filter(r=>r.status!=='Archived'&&(r.kind==='programme-family'||r.kind==='programme'&&data.byId.get(r.parent)?.kind!=='programme-family'));
@@ -135,7 +136,7 @@ export function library(params,data,meta={}){
       const preview=meta.training?.[r.id]||meta.assets?.[r.id]?.preview||meta.training?.[r.parent];
       const photo=r.kind==='ebook'&&r.bookAssets?.front?bookAssetUrl(r.id,'front').replaceAll('&amp;','&'):recipeImage(r)||articleImage(r);
       const ghlAction=newsletterDraftButton(data,r);
-      return (ghlAction?'<div class="studio-linked-content-card">':'')+'<a class="studio-content-card" '+(r.kind==='article'?'data-review-preview target="_blank" rel="noopener" ':'')+'href="'+url(collectionKinds.has(r.kind)&&r.kind!=='ebook'?'collection':r.kind==='article'?'review-preview':'item',{id:r.id})+'">'+(photo?'<span class="studio-card-photo"><img src="'+esc(photo)+'" alt="" loading="lazy">'+(r.kind==='article'&&imageCaption(r)?'<span class="studio-photo-caption">'+esc(imageCaption(r))+'</span>':'')+'</span>':preview?'<img src="'+url('media',{preview})+'" alt="" loading="lazy">':'')+'<div><small>'+esc(isNewsletterContent(r)?'Newsletter':r.kind==='programme-family'?'Training programmes':kinds[r.kind]||r.kind)+'</small><h2>'+esc(r.title)+'</h2>'+(r.kind==='programme'?'<p>'+esc(r.fields.weeks)+' weeks · '+(r.id==='training:nufi365'?'Year-round programme':'Standalone programme')+'</p>':r.kind==='programme-family'?'<p>Start · Progress · Develop · Own It</p>':'')+badge(published(r)?'Published':r.status)+'</div></a>'+(ghlAction?'<div class="studio-actions">'+ghlAction+'</div></div>':'');
+      return (ghlAction?'<div class="studio-linked-content-card">':'')+'<a class="studio-content-card" '+(r.kind==='article'?'data-review-preview target="_blank" rel="noopener" ':'')+'href="'+(r.fields?.isWorkoutCollection?url('workout-videos',{collection:r.fields.workoutCollection}):url(collectionKinds.has(r.kind)&&r.kind!=='ebook'?'collection':r.kind==='article'?'review-preview':'item',{id:r.id}))+'">'+(photo?'<span class="studio-card-photo"><img src="'+esc(photo)+'" alt="" loading="lazy">'+(r.kind==='article'&&imageCaption(r)?'<span class="studio-photo-caption">'+esc(imageCaption(r))+'</span>':'')+'</span>':preview?'<img src="'+url('media',{preview})+'" alt="" loading="lazy">':'')+'<div><small>'+esc(r.fields?.isWorkoutCollection?'Workout collection':workout(r)?'Workout video':isNewsletterContent(r)?'Newsletter':r.kind==='programme-family'?'Training programmes':kinds[r.kind]||r.kind)+'</small><h2>'+esc(r.title)+'</h2>'+(r.kind==='programme'?'<p>'+esc(r.fields.weeks)+' weeks · '+(r.id==='training:nufi365'?'Year-round programme':'Standalone programme')+'</p>':r.kind==='programme-family'?'<p>Start · Progress · Develop · Own It</p>':'')+badge(published(r)?'Published':r.status)+'</div></a>'+(ghlAction?'<div class="studio-actions">'+ghlAction+'</div></div>':'');
     }).join('')+'</div>')+'</div>';
 }
 export function createPage(params,data,values={}){

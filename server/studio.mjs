@@ -173,7 +173,7 @@ export async function handleStudio(req,res,{params,actor,api,load,env,fetcher=fe
     }
     if(section==='exercise-videos'||section==='workout-videos'){
       if(req.method!=='GET')throw new HttpError(405,'Use GET to open exercise videos.');
-      if(params.get('download')==='csv'){res.statusCode=200;res.setHeader('Content-Type','text/csv; charset=utf-8');res.setHeader('Content-Disposition','attachment; filename="nutrition-fitness-'+section+'.csv"');res.setHeader('Cache-Control','private, no-store');return res.end(exerciseVideosCsv(data,section));}
+      if(params.get('download')==='csv'){res.statusCode=200;res.setHeader('Content-Type','text/csv; charset=utf-8');res.setHeader('Content-Disposition','attachment; filename="nutrition-fitness-'+section+'.csv"');res.setHeader('Cache-Control','private, no-store');return res.end(exerciseVideosCsv(data,section,params));}
       return write(res,200,exerciseVideosPage(params,data,section),section,actor,meta);
     }
     if(section==='offering-review'){
