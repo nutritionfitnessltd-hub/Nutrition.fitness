@@ -1,3 +1,4 @@
+import {socialPage,socialRequest} from './social-schedule.mjs';
 import {exerciseVideosPage,exerciseVideosCsv} from './exercise-videos.mjs';
 import {financeRequest,financePage,financeAuthorized} from './private-finance.mjs';
 import {offeringReviewPage,offeringReviewAction,approvedOffering,offeringPanel} from './offering-review.mjs';
@@ -107,7 +108,7 @@ export async function handleStudio(req,res,{params,actor,api,load,env,fetcher=fe
     }
     authorizeStudioRequest(actor,section,req.method,f,params);
     if(actor.role!=='admin'&&(section==='product-figures'||section==='product'&&params.get('tab')==='costs'))throw new HttpError(403,'An administrator can manage supplier costs.');
-    if(Buffer.byteLength(JSON.stringify(f))>((section==='task'&&f.action==='task-file-upload'||section==='messages'&&f.action==='message-file-upload')?2900000:1200000))throw new HttpError(413,'Import a smaller section of this document.');
+    if(Buffer.byteLength(JSON.stringify(f))>((section==='task'&&f.action==='task-file-upload'||section==='messages'&&f.action==='message-file-upload'||section==='social'&&f.action==='social-file-upload')?2900000:1200000))throw new HttpError(413,'Import a smaller section of this document.');
     if(section==='messages')return await handleTeamMessages(req,res,{params,actor,api,env,fetcher,fileStore:taskFileStore});
     if(req.method==='POST'&&f.action==='idea-generate-summary'){
       if(section!=='shiny-things')throw new HttpError(403,'Open Shiny Things to generate an idea explanation.');
@@ -159,6 +160,7 @@ export async function handleStudio(req,res,{params,actor,api,load,env,fetcher=fe
     const dataStarted=performance.now();
     [data,meta]=await Promise.all([studioData(api,actor,load),displayEntry(env,'shelves').catch(()=>({}))]);
     res.setHeader('Server-Timing','workspace;dur='+(performance.now()-dataStarted).toFixed(1));
+    if(section==='social'){res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; worker-src 'self' blob:; connect-src 'self' https://vercel.com/api/blob https://vercel.com/api/blob/ https://*.private.blob.vercel-storage.com; style-src 'self'; img-src 'self' data: blob:; media-src 'self'; font-src 'self' blob:; frame-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");const body=await socialRequest(req,res,{params,data,api,env});if(typeof body==='string')return write(res,200,body,'social',actor,meta);return;}
     if(req.method==='POST'&&['people-task-create','people-task-edit','role-task-save','role-task-toggle'].includes(f.action)){
       const next=await peopleTaskAction(f,data,api);res.statusCode=303;res.setHeader('Location',url(next.section,next).replaceAll('&amp;','&'));return res.end();
     }
@@ -501,7 +503,7 @@ export async function handleStudio(req,res,{params,actor,api,load,env,fetcher=fe
     }else if(req.method==='POST'&&['people-task-create','people-task-edit','role-task-save'].includes(f.action)&&data?.actor.role==='admin'){
       const retainedParams=new URLSearchParams(f.action==='role-task-save'?{roleTask:'studio:role-task:'+f.id}:f.action==='people-task-edit'?{editTask:f.id}:{newTask:'1'});
       body+=peopleTaskModal(data,retainedParams,f);
-    }else body+=button('Return to the studio',url());
+    }else if(section==='social'&&data){try{body+=socialPage(params,data,env,f);}catch{body+=button('Return to Social schedule',url('social'));}}else body+=button('Return to the studio',url());
     if(['suppliers','supplier','products','product','product-figures','product-creatives','product-asset'].includes(section))body='<div class="product-space">'+body+'</div>';
     return write(res,error instanceof HttpError?error.status:503,body,section,actor,meta);
   }

@@ -45,7 +45,7 @@ export const canEditContent = (data, id) => !data.byId?.get(id)?.sourceOnly && (
   (canAccess(data.actor, 'library') && canAccess(data.actor, 'edit') && data.assigned.has(id)));
 export const reviewsKind = (actor, kind) => actor?.role === 'admin' ||
   (canAccess(actor,'library') && canAccess(actor,'work') && reviewOptions.some(([key,,kinds])=>kinds.includes(kind)&&canAccess(actor,key)));
-export const canReviewContent = (data, record) => Boolean(record) && !record.sourceOnly && (data.actor.role === 'admin' ||
+export const canReviewContent = (data, record) => Boolean(record) && !record.sourceOnly && (!record.fields?.socialPost?.reviewerId||data.actor.role==='admin'||record.fields.socialPost.reviewerId===data.actor.id) && (data.actor.role === 'admin' ||
   ((record.status === 'In review'||hasReadyVideo(record)&&record.status==='Draft') && reviewsKind(data.actor,record.kind)));
 const sharedKinds = new Set(['theme','article','recipe','mealplan','programme','programme-family','stage','structure','session','exercise','activity','rule','review','course','lesson','learning','ebook','leadmagnet','challenge','communication','campaign','workflow','asset','product']);
 export const canReadSharedContent = (actor, record) => Boolean(record) && sharedKinds.has(record.kind) &&
@@ -61,6 +61,7 @@ export function accessFromForm(fields) {
 }
 
 const routes = {
+  social:['library'],
   'exercise-videos':['library'],
   'workout-videos':['library'],
   messages: [],
@@ -78,6 +79,7 @@ const routes = {
   release: ['work', 'library'], export: ['work', 'library']
 };
 const actions = {
+  'social-save':['library','edit'],'social-submit':['library','edit'],'social-remove-file':['library','edit'],'social-file-upload':['library','edit'],'social-file-save':['library','edit'],'social-decision':['library','work'],
   'message-create':[], 'message-send':[], 'message-edit':[], 'message-delete':[], 'message-restore':[], 'message-members':[], 'message-preferences':[], 'message-read':[], 'message-file-save':[], 'message-file-upload':[],
   'recipe-photo-review':['library','edit'],
   'recipe-bulk-review':['library','edit'],
@@ -106,6 +108,7 @@ export function authorizeStudioRequest(actor, section, method, fields = {}, para
   if (!Object.hasOwn(routes, section)) throw new HttpError(403, 'Administrator access is required.');
   requireAccess(actor, ...routes[section]);
   if (method === 'POST') {
+    if(section==='social'&&fields.type==='blob.generate-client-token'){requireAccess(actor,'library','edit');return;}
     if(section==='messages'&&fields.type==='blob.generate-client-token')return;
     if(section==='task'&&fields.type==='blob.generate-client-token'){requireAccess(actor,'work','edit');return;}
     if (section === 'product-upload' && fields.type === 'blob.generate-client-token') { requireAccess(actor,'library','edit'); return; }
