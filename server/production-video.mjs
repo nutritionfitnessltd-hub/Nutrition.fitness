@@ -28,11 +28,13 @@ export async function productionVideoSource(req,res,params,data,env={},fetchFile
  let metadata;try{metadata=await headFile(pathname,options);}catch{throw new HttpError(503,'This video is being prepared for in-app playback. Please try again shortly.');}
  if(metadata?.size!==file.bytes||!metadata.url?.includes('.private.blob.vercel-storage.com/'))throw new HttpError(409,'The private video copy does not match this saved export.');
  const length=range?.length||file.bytes;
+ const downloadName=encodeURIComponent(String(file.name||((r.title||'Video')+'.mp4')).replace(/[\u0000-\u001f\u007f]/g,'').replace(/[\\/]/g,'-')).replace(/['()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
+ res.setHeader('Content-Disposition',"inline; filename*=UTF-8''"+downloadName);
  if(req.method==='HEAD'){res.statusCode=range?206:200;res.setHeader('Content-Type','video/mp4');res.setHeader('Content-Length',String(length));if(range)res.setHeader('Content-Range','bytes '+range.start+'-'+range.end+'/'+file.bytes);return res.end();}
  const expected=range?'bytes '+range.start+'-'+range.end+'/'+file.bytes:'';
  const result=await fetchFile(pathname,{...options,access:'private',...(range?{headers:{Range:'bytes='+range.start+'-'+range.end}}:{})});
  if(!result?.stream)throw new HttpError(503,'This video could not be loaded. Please try again.');
  if(range&&result.headers?.get('content-range')!==expected){await result.stream.cancel();throw new HttpError(503,'The video stream could not confirm the requested playback range.');}
- res.statusCode=range?206:200;res.setHeader('Content-Type','video/mp4');res.setHeader('Content-Length',String(length));res.setHeader('Content-Disposition','inline');res.setHeader('ETag','"'+sha+'"');if(range)res.setHeader('Content-Range',expected);
+ res.statusCode=range?206:200;res.setHeader('Content-Type','video/mp4');res.setHeader('Content-Length',String(length));res.setHeader('ETag','"'+sha+'"');if(range)res.setHeader('Content-Range',expected);
  await pipeline(Readable.fromWeb(result.stream),res);
 }
