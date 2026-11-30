@@ -1,3 +1,4 @@
+import {exerciseVideosPage,exerciseVideosCsv} from './exercise-videos.mjs';
 import {financeRequest,financePage,financeAuthorized} from './private-finance.mjs';
 import {offeringReviewPage,offeringReviewAction,approvedOffering,offeringPanel} from './offering-review.mjs';
 import {projectTemplatesPage,saveProjectTemplate} from './studio-project-templates.mjs';
@@ -167,6 +168,11 @@ export async function handleStudio(req,res,{params,actor,api,load,env,fetcher=fe
       if(r?.kind==='product'||isProductAsset(r)){
         readable(data,r.id);res.statusCode=303;res.setHeader('Location',url(r.kind==='product'?'product':'product-asset',{id:r.id,...(params.get('tab')==='edit'?{tab:'edit'}:{})}).replaceAll('&amp;','&'));return res.end();
       }
+    }
+    if(section==='exercise-videos'){
+      if(req.method!=='GET')throw new HttpError(405,'Use GET to open exercise videos.');
+      if(params.get('download')==='csv'){res.statusCode=200;res.setHeader('Content-Type','text/csv; charset=utf-8');res.setHeader('Content-Disposition','attachment; filename="nutrition-fitness-exercise-videos.csv"');res.setHeader('Cache-Control','private, no-store');return res.end(exerciseVideosCsv(data));}
+      return write(res,200,exerciseVideosPage(params,data),section,actor,meta);
     }
     if(section==='offering-review'){
       if(req.method==='POST'){const key=await offeringReviewAction(f,data,api);res.statusCode=303;res.setHeader('Location',url('offering-review',{offering:key}).replaceAll('&amp;','&'));return res.end();}
