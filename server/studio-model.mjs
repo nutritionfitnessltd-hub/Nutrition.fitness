@@ -109,6 +109,7 @@ export function issues(record,records){
     recipe:['ingredients','instructions'],mealplan:['days'],course:['outcome'],lesson:checkedVideo(record)?[]:['body'],article:['body'],
     communication:['channel','trigger','timing','body'],campaign:['body'],workflow:['trigger','steps'],asset:['brief']
   };
+  if(record.kind==='campaign'&&d.socialPost?.enabled){const s=d.socialPost;if(!s.channels?.length)out.push('Choose a social channel.');if(!Number.isFinite(Date.parse(s.publishAt)))out.push('Set a planned date and time.');if(s.format!=='Text'&&!s.files?.length)out.push('Upload at least one social asset.');}
   const productAsset=record.kind==='asset'&&d.productAsset===true;
   const newsletter=isNewsletterContent(record);
   for(const key of productAsset?[]:newsletter?['subject']:required[record.kind]||[])if(!present(d[key]))out.push('Add '+key.replace(/([A-Z])/g,' $1').toLowerCase()+'.');

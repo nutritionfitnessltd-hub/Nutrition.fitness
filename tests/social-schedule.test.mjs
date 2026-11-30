@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {randomUUID,createHmac} from 'node:crypto';
+import {PassThrough} from 'node:stream';
+import {ReadableStream} from 'node:stream/web';
+import {changeSocial,socialReady,socialPage,socialRecord} from '../server/social-schedule.mjs';
+import {socialAttach,socialPrefix,socialUpload,sendSocialFile} from '../server/social-files.mjs';
+import {authorizeStudioRequest} from '../server/library-permissions.mjs';
+import {handleLibraryWork} from '../server/library-work.mjs';
+import {ndaDocument,welcomeFixture} from './nda-fixture.mjs';
+function fixture(){
+ const admin={id:randomUUID(),role:'admin',name:'Alex'},owner={id:randomUUID(),role:'staff',name:'Sam',access:{library:true,edit:true,work:true}},reviewer={id:randomUUID(),role:'staff',name:'Robin',access:{library:true,work:true,review_marketing:true}},outsider={id:randomUUID(),role:'staff',access:{library:true,edit:true,work:true}},rows=new Map();
+ const people=[admin,owner,reviewer].map(a=>({...a,email:'fixture@example.test'}));
+ const api=async(path,o={})=>{
+  const welcome=welcomeFixture(path);if(welcome)return welcome;
+  if(path.includes('nufi_studio_save')){const f=o.payload,old=rows.get(f.item);if((old?.revision||0)!==f.expected)return [];const row={id:f.item,revision:f.expected+1,payload:structuredClone(f.document),updated_at:new Date().toISOString()};rows.set(f.item,row);return [structuredClone(row)];}
+  if(path.includes('nufi_studio_items'))return [...rows.values()];
+  if(path.includes('nufi_library_staff')){const q=new URL(path,'https://fixture.test').searchParams,id=q.get('id')?.slice(3);return people.filter(p=>!id||p.id===id);}
+  if(path.includes('nufi_members'))return [{user_id:admin.id,role:'admin',status:'active'}];
+  if(path.includes('nufi_library_nda_agreements'))return [ndaDocument];if(path.includes('nufi_library_nda_acceptances'))return [{id:'fixture-acceptance'}];
+  if(path.startsWith('/auth/v1/admin/users/'))return {id:admin.id,email:'admin@example.test',user_metadata:{full_name:'Alex'}};
+  return [];
+ };
+ const data=(actor=admin)=>{const items=[...rows.values()].map(r=>({...r.payload,id:r.id,revision:r.revision}));return {actor,items,byId:new Map(items.map(r=>[r.id,r])),assigned:new Set(items.filter(r=>actor.role==='admin'||r.createdBy===actor.id||r.fields.socialPost.ownerId===actor.id).map(r=>r.id)),people,projects:[],tasks:[],index:{records:[]}};};
+ const fields={action:'social-save',requestId:randomUUID(),title:'Fixture post',caption:'A useful caption',format:'Post',channel0:'1',channel1:'1',date:'2026-12-10',time:'09:00',timeZone:'Europe/London',ownerId:owner.id};
+ return {admin,owner,reviewer,outsider,people,rows,api,data,fields};
+}
+test('create and schedule across channels, protect ownership, validate DST and stale saves',async()=>{
+ const f=fixture(),r=await changeSocial(f.fields,f.data(),f.api);assert.equal(r.status,'Draft');assert.equal(r.fields.socialPost.publishAt,'2026-12-10T09:00:00.000Z');assert.deepEqual(r.fields.socialPost.channels,['Instagram','Facebook']);assert.ok(!socialReady(r));assert.equal(socialRecord(f.data(f.owner),r.id).id,r.id);assert.throws(()=>socialRecord(f.data(f.outsider),r.id),/outside/);
+ await assert.rejects(()=>changeSocial({...f.fields,id:r.id,revision:0},f.data(),f.api),/changed/);
+ await assert.rejects(()=>changeSocial({...f.fields,requestId:randomUUID(),date:'2027-03-28',time:'01:30'},f.data(),f.api),/daylight/);
+ const owned=await changeSocial({...f.fields,requestId:randomUUID(),ownerId:f.admin.id},f.data(f.owner),f.api);assert.equal(owned.fields.socialPost.ownerId,f.owner.id);
+});
+test('private uploads bind to post and uploader; approval sees saved revision and editing resets it',async()=>{
+ const f=fixture(),r=await changeSocial(f.fields,f.data(),f.api),path=socialPrefix(r.id,f.owner.id)+randomUUID()+'.png',env={BLOB_READ_WRITE_TOKEN:'fixture'};
+ const inspected=async()=>({pathname:path,contentType:'image/png',size:8,url:'https://fixture.private.blob.vercel-storage.com/asset'});
+ let current=await socialAttach({pathname:path,name:'creative.png',revision:r.revision},new URLSearchParams({id:r.id}),f.data(f.owner),f.api,env,inspected);assert.equal(current.fields.socialPost.files.length,1);assert.ok(socialReady(current));
+ const submitted=await changeSocial({action:'social-submit',id:r.id,revision:current.revision},f.data(f.owner),f.api);assert.equal(submitted.status,'In review');assert.equal(socialRecord(f.data(f.reviewer),r.id).id,r.id);
+ await assert.rejects(()=>changeSocial({action:'social-decision',id:r.id,revision:submitted.revision,decision:'approve'},f.data(f.outsider),f.api),/outside|reviewer/);
+ const approved=await changeSocial({action:'social-decision',id:r.id,revision:submitted.revision,decision:'approve'},f.data(f.reviewer),f.api);assert.equal(approved.status,'Approved');assert.equal(approved.approval.by,f.reviewer.id);assert.equal(socialRecord(f.data(f.reviewer),r.id).status,'Approved');assert.match(socialPage(new URLSearchParams({month:'2026-12',view:'list'}),f.data(f.reviewer),{}),/Fixture post/);
+ const changed=await changeSocial({...f.fields,id:r.id,revision:approved.revision,caption:'Updated caption'},f.data(f.owner),f.api);assert.equal(changed.status,'Draft');assert.ok(!changed.approval);assert.equal(changed.reviewFeedback.length,1);
+ await assert.rejects(()=>socialAttach({pathname:path.replace(f.owner.id,f.outsider.id),name:'bad.png',revision:changed.revision},new URLSearchParams({id:r.id}),f.data(f.owner),f.api,env,inspected),/supported/);
+});
+test('request changes requires feedback and an asset replacement invalidates approval',async()=>{
+ const f=fixture();let r=await changeSocial({...f.fields,format:'Text'},f.data(),f.api);r=await changeSocial({action:'social-submit',id:r.id,revision:r.revision},f.data(),f.api);
+ await assert.rejects(()=>changeSocial({action:'social-decision',id:r.id,revision:r.revision,decision:'changes'},f.data(f.reviewer),f.api),/Describe/);
+ r=await changeSocial({action:'social-decision',id:r.id,revision:r.revision,decision:'changes',feedback:'Please shorten the caption.'},f.data(f.reviewer),f.api);assert.equal(r.status,'Changes requested');assert.match(socialPage(new URLSearchParams({id:r.id}),f.data(),{}),/Please shorten/);
+});
+test('upload token is scoped and private attachment can seek only through authorised routes',async()=>{
+ const f=fixture(),r=await changeSocial(f.fields,f.data(),f.api),path=socialPrefix(r.id,f.owner.id)+randomUUID()+'.mp4',env={BLOB_READ_WRITE_TOKEN:'fixture'};let token;
+ await socialUpload({body:{type:'blob.generate-client-token'}},new URLSearchParams({id:r.id}),f.data(f.owner),env,{generate:async config=>token=await config.onBeforeGenerateToken(path)});assert.deepEqual(token.allowedContentTypes,['video/mp4']);assert.equal(token.allowOverwrite,false);
+ const current=await socialAttach({pathname:path,name:'clip.mp4',revision:r.revision},new URLSearchParams({id:r.id}),f.data(f.owner),f.api,env,async()=>({pathname:path,contentType:'video/mp4',size:8,url:'https://fixture.private.blob.vercel-storage.com/clip'}));
+ const file=current.fields.socialPost.files[0],params=new URLSearchParams({id:r.id,file:file.id}),res=new PassThrough(),headers={};res.setHeader=(k,v)=>headers[k]=v;let bytes=0;res.on('data',b=>bytes+=b.length);
+ await sendSocialFile({headers:{range:'bytes=2-4'}},res,params,f.data(f.owner),env,async(p,o)=>{assert.equal(o.headers.Range,'bytes=2-4');return {headers:new Headers({'content-range':'bytes 2-4/8'}),stream:new ReadableStream({start(c){c.enqueue(new Uint8Array([1,2,3]));c.close();}})};});assert.equal(res.statusCode,206);assert.equal(bytes,3);assert.equal(headers['Content-Range'],'bytes 2-4/8');
+ await assert.rejects(()=>sendSocialFile({headers:{}},res,params,f.data(f.outsider),env,async()=>{throw Error('must not read');}),/outside/);
+});
+test('month/list views escape user text and permission routes allow reviewers without edit access',async()=>{
+ const f=fixture(),r=await changeSocial({...f.fields,title:'<img onerror=bad>',format:'Text'},f.data(),f.api);let html=socialPage(new URLSearchParams({month:'2026-12'}),f.data(),{});assert.match(html,/social-calendar/);assert.match(html,/&lt;img onerror=bad&gt;/);assert.match(html,/Awaiting approval/);assert.match(socialPage(new URLSearchParams({month:'2026-12',view:'list'}),f.data(),{}),/social-list/);
+ assert.doesNotThrow(()=>authorizeStudioRequest(f.reviewer,'social','POST',{action:'social-decision'}));assert.throws(()=>authorizeStudioRequest(f.reviewer,'social','POST',{action:'social-save'}),/access/);
+});
+test('authenticated Team request can create, reopen and submit; CSRF and guest access fail',async()=>{
+ const f=fixture(),key='x'.repeat(64),env={NUFI_LIBRARY_CATALOGUE_KEY:key,SUPABASE_SERVICE_ROLE_KEY:'fixture',SUPABASE_URL:'https://fixture.test',SUPABASE_ANON_KEY:'fixture'},sign=v=>createHmac('sha256',key).update('library-work:v1:'+v).digest('base64url');const claims=Buffer.from(JSON.stringify({role:'admin',id:f.admin.id,expires:Date.now()/1000+3600})).toString('base64url'),cookie='__Host-nufi-library-work='+claims+'.'+sign(claims);
+ const request=async(params,body,origin='https://fixture.test',auth=cookie)=>{const res={headers:{},setHeader(k,v){this.headers[k]=v;},end(b){this.body=b;}};await handleLibraryWork({method:body?'POST':'GET',body,headers:{cookie:auth,host:'fixture.test',origin,accept:'text/html'}},res,{params:new URLSearchParams({work:'1',studio:'social',...params}),env,apiFactory:()=>f.api,load:async()=>({records:[],files:{}})});return res;};
+ assert.equal((await request({},null,'https://fixture.test','')).statusCode,401);const created=await request({new:'1'},{...f.fields,format:'Text'});assert.equal(created.statusCode,303);const id=new URL(created.headers.Location,'https://fixture.test').searchParams.get('id');assert.ok(id);let page=await request({id});assert.equal(page.statusCode,200);assert.match(page.headers['Content-Security-Policy'],/https:\/\/vercel.com\/api\/blob/);assert.match(page.body,/A useful caption/);let r=f.data().byId.get(id);assert.equal((await request({id},{action:'social-submit',id,revision:r.revision})).statusCode,303);page=await request({month:'2026-12'});assert.match(page.body,/Awaiting approval/);assert.equal((await request({id},{action:'social-save',id,revision:r.revision},'https://other.test')).statusCode,403);
+});
+
+test('named reviewers need existing permission and other reviewers cannot decide the post',async()=>{
+ const f=fixture();let r=await changeSocial({...f.fields,format:'Text',reviewerId:f.reviewer.id},f.data(),f.api);assert.equal(r.fields.socialPost.reviewerId,f.reviewer.id);r=await changeSocial({action:'social-submit',id:r.id,revision:r.revision},f.data(),f.api);
+ const otherReviewer={...f.outsider,access:{library:true,work:true,review_marketing:true}};await assert.rejects(()=>changeSocial({action:'social-decision',id:r.id,revision:r.revision,decision:'approve'},f.data(otherReviewer),f.api),/outside|reviewer/);
+ r=await changeSocial({action:'social-decision',id:r.id,revision:r.revision,decision:'approve'},f.data(f.reviewer),f.api);const path=socialPrefix(r.id,f.owner.id)+randomUUID()+'.png';const edited=await socialAttach({pathname:path,name:'replacement.png',revision:r.revision},new URLSearchParams({id:r.id}),f.data(f.owner),f.api,{BLOB_READ_WRITE_TOKEN:'fixture'},async()=>({pathname:path,contentType:'image/png',size:5,url:'https://fixture.private.blob.vercel-storage.com/file'}));assert.equal(edited.status,'Draft');assert.ok(!edited.approval);
+ await assert.rejects(()=>changeSocial({...f.fields,requestId:randomUUID(),reviewerId:f.owner.id},f.data(),f.api),/review permission/);
+});

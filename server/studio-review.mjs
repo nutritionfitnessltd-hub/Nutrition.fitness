@@ -1,3 +1,4 @@
+import {isSocialPost,socialReviewPreview} from './social-schedule.mjs';
 import {hasReadyVideo} from './review-policy.mjs';
 import {offeringPanel} from './offering-review.mjs';
 import {productionRowLinks} from './studio-production-tracker.mjs';
@@ -17,7 +18,7 @@ import {itemPage} from './studio-pages.mjs';
 import {isNewsletterContent} from './studio-newsletters.mjs';
 import {newsletterPublicationChoices,publishNewsletterDraft,newsletterHandoffStatus} from './studio-review-newsletter.mjs';
 import {isProductAsset,productAssetPage} from './studio-products.mjs';
-const reviewBody=(params,data)=>isProductAsset(data.byId.get(params.get('id')))?'<div class="product-space document-reader">'+productAssetPage(new URLSearchParams({id:params.get('id'),tab:'review'}),data)+'</div>':'<article class="approval-paper document-reader">'+itemPage(new URLSearchParams({...Object.fromEntries(params),document:'1'}),data)+'</article>';
+const reviewBody=(params,data)=>isSocialPost(data.byId.get(params.get('id')))?socialReviewPreview(data.byId.get(params.get('id'))):isProductAsset(data.byId.get(params.get('id')))?'<div class="product-space document-reader">'+productAssetPage(new URLSearchParams({id:params.get('id'),tab:'review'}),data)+'</div>':'<article class="approval-paper document-reader">'+itemPage(new URLSearchParams({...Object.fromEntries(params),document:'1'}),data)+'</article>';
 import {readerDocument} from './article-reader.mjs';
 import {articleImage} from './studio-articles.mjs';
 import {canEditContent,canReviewContent} from './library-permissions.mjs';
