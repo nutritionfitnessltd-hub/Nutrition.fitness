@@ -1,0 +1,41 @@
+{
+  "license": "https://www.pexels.com/license/",
+  "usage": "Representative stock photography for internal workout collection navigation.",
+  "photos": [
+    {
+      "file": "boxing.jpg",
+      "source": "https://www.pexels.com/photo/6296050/",
+      "photographer": "Pavel Danilyuk"
+    },
+    {
+      "file": "core-abs.jpg",
+      "source": "https://www.pexels.com/photo/5000219/",
+      "photographer": "Ketut Subiyanto"
+    },
+    {
+      "file": "bootylicious.jpg",
+      "source": "https://www.pexels.com/photo/30500778/",
+      "photographer": "Pexels"
+    },
+    {
+      "file": "chair-workout.jpg",
+      "source": "https://www.pexels.com/photo/7592981/",
+      "photographer": "Miriam Alonso"
+    },
+    {
+      "file": "chair-yoga.jpg",
+      "source": "https://www.pexels.com/photo/6793195/",
+      "photographer": "Pexels"
+    },
+    {
+      "file": "yoga-challenge.jpg",
+      "source": "https://www.pexels.com/photo/6246650/",
+      "photographer": "KoolShooters"
+    },
+    {
+      "file": "yoga-journey.jpg",
+      "source": "https://www.pexels.com/photo/6739083/",
+      "photographer": "Polina Tankilevitch"
+    }
+  ]
+}
