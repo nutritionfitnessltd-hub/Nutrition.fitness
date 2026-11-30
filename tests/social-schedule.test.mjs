@@ -87,3 +87,12 @@ test('asset library only shows readable posts and links uploads to the existing 
  html=socialPage(new URLSearchParams({view:'assets'}),f.data(),{});assert.match(html,/preview.png/);assert.match(html,/1 assets/);assert.match(html,/Draft/);
  assert.doesNotMatch(socialPage(new URLSearchParams({view:'assets',status:'Approved'}),f.data(),{}),/preview.png/);
 });
+
+test('social views survive the hosting library view parameter and newsletters reuse existing records',async()=>{
+ const f=fixture();await changeSocial(f.fields,f.data(),f.api);
+ const html=socialPage(new URLSearchParams({view:'library',socialView:'assets'}),f.data(),{});
+ assert.match(html,/<h1>Social media assets<\/h1>/);assert.match(html,/name="socialView" value="assets"/);assert.match(html,/socialContent=newsletters/);
+ const list=socialPage(new URLSearchParams({view:'library',socialView:'list',month:'2026-12'}),f.data(),{});assert.doesNotMatch(list,/class="social-calendar-scroll"/);
+ const data=f.data();data.items.push({id:'fixture-newsletter',kind:'newsletter',title:'Existing newsletter',status:'Draft',createdBy:f.admin.id,fields:{}});
+ assert.match(socialPage(new URLSearchParams({view:'library',socialView:'assets',socialContent:'newsletters'}),data,{}),/Existing newsletter/);
+});
