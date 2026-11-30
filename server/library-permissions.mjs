@@ -62,6 +62,7 @@ export function accessFromForm(fields) {
 
 const routes = {
   'exercise-videos':['library'],
+  'workout-videos':['library'],
   messages: [],
   'video-source':['library'],
   'product-image':['library'],
