@@ -21,7 +21,7 @@ function fixture(){
   if(path.startsWith('/auth/v1/admin/users/'))return {id:admin.id,email:'admin@example.test',user_metadata:{full_name:'Alex'}};
   return [];
  };
- const data=(actor=admin)=>{const items=[...rows.values()].map(r=>({...r.payload,id:r.id,revision:r.revision}));return {actor,items,byId:new Map(items.map(r=>[r.id,r])),assigned:new Set(items.filter(r=>actor.role==='admin'||r.createdBy===actor.id||r.fields.socialPost.ownerId===actor.id).map(r=>r.id)),people,projects:[],tasks:[],index:{records:[]}};};
+ const data=(actor=admin)=>{const items=[...rows.values()].map(r=>({...r.payload,id:r.id,revision:r.revision}));return {actor,items,byId:new Map(items.map(r=>[r.id,r])),assigned:new Set(items.filter(r=>actor.role==='admin'||r.createdBy===actor.id||r.fields.socialPost?.ownerId===actor.id).map(r=>r.id)),people,projects:[],tasks:[],index:{records:[]}};};
  const fields={action:'social-save',requestId:randomUUID(),title:'Fixture post',caption:'A useful caption',format:'Post',channel0:'1',channel1:'1',date:'2026-12-10',time:'09:00',timeZone:'Europe/London',ownerId:owner.id};
  return {admin,owner,reviewer,outsider,people,rows,api,data,fields};
 }
@@ -107,4 +107,15 @@ test('shared schedule includes newsletter plans, unscheduled drafts and filters 
  html=socialPage(new URLSearchParams({month:'2026-11'}),data,{});assert.doesNotMatch(html,/Weekly newsletter/);
  newsletter.ghlDraftPlan.revision=2;html=socialPage(new URLSearchParams({month:'2026-12'}),data,{});assert.doesNotMatch(html,/Newsletter · GHL draft/);
  const outsider={...data,actor:f.outsider,assigned:new Set()};assert.doesNotMatch(socialPage(new URLSearchParams({month:'2026-12'}),outsider,{}),/Weekly newsletter/);
+});
+
+test('newsletter calendar editing preserves the newsletter approval and GHL plan and protects concurrent saves',async()=>{
+ const f=fixture(),id='newsletter-edit-fixture',record={id,kind:'newsletter',title:'Newsletter',status:'Approved',revision:4,approval:{revision:4},createdBy:f.admin.id,fields:{},ghlDraftPlan:{state:'scheduled',revision:4,scheduledAt:'2026-12-10T10:00:00Z'}};
+ f.rows.set(id,{id,revision:4,payload:structuredClone(record)});const before=JSON.stringify(f.rows.get(id));const form={action:'newsletter-calendar-save',newsletterId:id,sourceRevision:4,revision:0,date:'2026-12-11',time:'09:30'};
+ const saved=await changeSocial(form,f.data(),f.api);assert.equal(saved.fields.publishAt,'2026-12-11T09:30:00.000Z');assert.equal(JSON.stringify(f.rows.get(id)),before);
+ assert.match(socialPage(new URLSearchParams({month:'2026-12'}),f.data(),{}),/09:30/);
+ await assert.rejects(()=>changeSocial(form,f.data(),f.api),/schedule changed/);
+ await assert.rejects(()=>changeSocial({...form,revision:saved.revision},f.data(f.outsider),f.api),/Editing access/);
+ await assert.rejects(()=>changeSocial({...form,revision:saved.revision,date:'2027-03-28',time:'01:30'},f.data(),f.api),/daylight-saving/);
+ await assert.rejects(()=>changeSocial({...form,revision:saved.revision,sourceRevision:3},f.data(),f.api),/newsletter changed/);
 });

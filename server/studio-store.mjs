@@ -103,7 +103,7 @@ export async function studioData(api,actor,load){
         }
       }
     }
-    data.items=items.filter(r=>isIdea(r)?canSeeIdea(actor,r,teams):canReadContent(data,r));
+    data.items=items.filter(r=>r.kind==='settings'&&r.fields?.newsletterCalendar===true?canReadContent(data,records.get(r.fields.newsletterId)):isIdea(r)?canSeeIdea(actor,r,teams):canReadContent(data,r));
     data.byId=new Map(data.items.map(r=>[r.id,r]));
   }
   return data;
