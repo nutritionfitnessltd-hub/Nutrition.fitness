@@ -148,6 +148,18 @@ export async function notifyWorkflow(events,context){
   for(const event of events){try{const state=await deliverNotification({...context,event});if(state!=='accepted')failed=true;}catch{failed=true;}}
   return failed;
 }
+export async function notifyBookReview(previous,record,decision,data,context){
+  if(record.kind!=='ebook'||!notificationSettings(data).enabled)return;
+  const recipientId=decision==='submit'?record.bookReview?.reviewerId:
+    previous.createdBy||previous.bookReview?.submittedBy;
+  if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(recipientId||''))return;
+  const [person]=await context.api('/rest/v1/nufi_library_staff?id=eq.'+recipientId+'&select=email',{service:true});
+  if(!person?.email)return;
+  const action=decision==='submit'?'Book ready for review':decision==='changes'?'Changes requested':'Book approved';
+  await notifyWorkflow([{recipient:person.email,key:'book-review:'+record.id+':'+record.revision,
+    title:action+' · '+record.title,message:'Open the book to see the saved edition and review feedback.',
+    link:notificationLink(context.env,decision==='submit'?'review-preview':'item',{id:record.id})}],context);
+}
 export async function connectionsPage(data,env,api,params){
   adminOnly(data.actor);
   const settings=notificationSettings(data),r=data.byId.get(settingsId),configured=exchangeConfigured(env);

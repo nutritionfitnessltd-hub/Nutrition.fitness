@@ -7,7 +7,7 @@ import {coursePlan,coursePack,courseApprovalRecord} from './studio-courses.mjs';
 import {hasReadyVideo,offeringKinds} from './review-policy.mjs';
 import {isProductionTracker,productionTracking,productionRowLinks} from './studio-production-tracker.mjs';
 import {esc,url,heading,button,form,hidden,select,badge} from './studio-ui.mjs';
-const active=r=>r&&r.status!=='Archived'&&!['settings','worker-request','notification','supplier'].includes(r.kind)&&!r.fields?.previewOnly&&!r.fields?.courseProductionIndex;
+const active=r=>r&&r.status!=='Archived'&&!['settings','worker-request','notification','supplier','ebook'].includes(r.kind)&&!r.fields?.previewOnly&&!r.fields?.courseProductionIndex;
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().filter(k=>value[k]!==undefined).map(k=>[k,canonical(value[k])])):value;
 const hash=value=>createHash('sha256').update(JSON.stringify(canonical(value))).digest('hex');
 const forwardReferences=(r,data)=>{const fields={...(r.fields||{})};for(const key of ['courseId','programmeId','bookId','challengeId','themeId','collectionId','launchPackId','productIds'])delete fields[key];if(fields.production){fields.production={...fields.production};delete fields.production.courseId;}return references({...r,fields},data.byId);};
@@ -37,6 +37,7 @@ export function offeringManifest(data,key,extraIds=saved(data,key)?.fields.extra
 }
 export function approvedOffering(data,key){const doc=saved(data,key);if(doc?.fields.state!=='approved')return null;try{const manifest=offeringManifest(data,key);return doc.fields.fingerprint===manifest.fingerprint&&!manifest.unapprovedVideos.length&&!manifest.checks.length?{document:doc,manifest}:null;}catch{return null;}}
 export function offeringForRecord(data,record){
+ if(record.kind==='ebook')return '';
  if(offeringKinds.has(record.kind)&&!record.sourceOnly)return record.id;
  const queue=[record],seen=new Set();while(queue.length){const r=queue.shift();if(!r||seen.has(r.id))continue;seen.add(r.id);for(const id of [r.parent,r.collectionId,r.fields?.courseId,r.fields?.programmeId,r.fields?.bookId,r.fields?.challengeId,r.fields?.launchPackId,r.fields?.production?.courseId,...(r.fields?.productIds||[])]){const p=data.byId.get(id);if(p&&offeringKinds.has(p.kind)&&canReadContent(data,p))return p.id;if(p)queue.push(p);}}
  return '';

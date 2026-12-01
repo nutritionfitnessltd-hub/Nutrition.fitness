@@ -45,12 +45,12 @@ import {articleImage} from './studio-articles.mjs';
 import { authorizeStudioRequest, canAccess } from './library-permissions.mjs';
 import { saveInlineWorkout } from './studio-workout-inline.mjs';
 import { brandPage, sendBrandFile } from './studio-brand.mjs';
-import { connectionsPage, changeNotifications, workflowNotifications, notifyWorkflow } from './studio-notifications.mjs';
+import { connectionsPage, changeNotifications, workflowNotifications, notifyWorkflow, notifyBookReview } from './studio-notifications.mjs';
 import { workoutSession } from './studio-workouts.mjs';
 import { workoutDaysEditor } from './studio-workout-days.mjs';
 import { builderPage, workerPreview, saveWorkerRequest, workerRequestsPage } from './studio-workers.mjs';
 import { randomUUID } from 'node:crypto';
-import { sendBookFile } from './studio-books.mjs';
+import { sendBookFile, submitBookReview } from './studio-books.mjs';
 import { saveArticleImage, sendArticleImage } from './studio-article-images.mjs';
 import { HttpError } from './platform.mjs';
 import { displayEntry } from './library-display.mjs';
@@ -254,9 +254,15 @@ export async function handleStudio(req,res,{params,actor,api,load,env,fetcher=fe
       let status=200,retained={};
       if(req.method==='POST'){
         try{
-          if(!['review-decision','review-retry','review-schedule','review-publish','review-keep-draft','review-assign'].includes(f.action))throw new HttpError(400,'Choose a review action.');
-          const result=await reviewDecision(params,f,data,api,env,fetcher);
+          if(!['book-review-submit','review-decision','review-retry','review-schedule','review-publish','review-keep-draft','review-assign'].includes(f.action))throw new HttpError(400,'Choose a review action.');
+          const id=params.get('id');
+          const previous=data.byId.get(id);
+          const result=f.action==='book-review-submit'
+            ?{id,reviewed:'submit',record:await submitBookReview(previous,f,data,api)}
+            :await reviewDecision(params,f,data,api,env,fetcher);
           if(f.action==='review-assign')await notifyAssignment(f.taskId,'assigned',{api,actor,env,fetcher});
+          if(result.record.kind==='ebook'&&result.record.revision!==previous.revision)
+            await notifyBookReview(previous,result.record,result.reviewed,data,{api,actor,env,fetcher}).catch(()=>{});
           data.byId.set(result.id,result.record);data.items=data.items.map(r=>r.id===result.id?result.record:r);params.set('reviewed',result.reviewed);
         }catch(e){status=e instanceof HttpError?e.status:503;retained={...f,message:e instanceof HttpError?e.message:'Could not save your review. Your feedback is still here.'};}
       }else if(req.method!=='GET')throw new HttpError(405,'Use GET to open a preview.');

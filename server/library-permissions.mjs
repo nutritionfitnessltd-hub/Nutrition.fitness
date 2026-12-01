@@ -45,13 +45,13 @@ export const canEditContent = (data, id) => !data.byId?.get(id)?.sourceOnly && (
   (canAccess(data.actor, 'library') && canAccess(data.actor, 'edit') && data.assigned.has(id)));
 export const reviewsKind = (actor, kind) => actor?.role === 'admin' ||
   (canAccess(actor,'library') && canAccess(actor,'work') && reviewOptions.some(([key,,kinds])=>kinds.includes(kind)&&canAccess(actor,key)));
-export const canReviewContent = (data, record) => Boolean(record) && !record.sourceOnly && (!record.fields?.socialPost?.reviewerId||data.actor.role==='admin'||record.fields.socialPost.reviewerId===data.actor.id) && (data.actor.role === 'admin' ||
+export const canReviewContent = (data, record) => Boolean(record) && !record.sourceOnly && (!record.fields?.socialPost?.reviewerId||data.actor.role==='admin'||record.fields.socialPost.reviewerId===data.actor.id) && (record.kind!=='ebook'||data.actor.role==='admin'||record.bookReview?.reviewerId===data.actor.id) && (data.actor.role === 'admin' ||
   ((record.status === 'In review'||hasReadyVideo(record)&&record.status==='Draft') && reviewsKind(data.actor,record.kind)));
 const sharedKinds = new Set(['theme','article','recipe','mealplan','programme','programme-family','stage','structure','session','exercise','activity','rule','review','course','lesson','learning','ebook','leadmagnet','challenge','communication','campaign','workflow','asset','product']);
 export const canReadSharedContent = (actor, record) => Boolean(record) && sharedKinds.has(record.kind) &&
   (canAccess(actor,'all_library') || canAccess(actor,'shared_library') && record.status !== 'Archived' &&
   (record.status === 'Approved' || record.shared === true || record.fields?.shared === true));
-export const canReadContent = (data, record) => Boolean(record) && (data.actor.role === 'admin' || (record.kind === 'supplier' && canAccess(data.actor,'library')) || data.assigned.has(record.id) || canReadSharedContent(data.actor,record) || canReviewContent(data,record) || data.reviewSupport?.has(record.id) || data.reviewedNow === record.id);
+export const canReadContent = (data, record) => Boolean(record) && (data.actor.role === 'admin' || (record.kind === 'supplier' && canAccess(data.actor,'library')) || data.assigned.has(record.id) || canReadSharedContent(data.actor,record) || canReviewContent(data,record) || (record.kind==='ebook'&&['Approved','Changes requested'].includes(record.status)&&record.bookReview?.reviewerId===data.actor.id&&reviewsKind(data.actor,'ebook')) || data.reviewSupport?.has(record.id) || data.reviewedNow === record.id);
 
 export function accessFromForm(fields) {
   if (fields.accessVersion !== '1') throw new HttpError(400, 'Reopen the team settings before saving access.');
