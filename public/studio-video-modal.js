@@ -8,7 +8,7 @@ function openVideo(link){
  const original=link.closest('.tracker-file-actions')?.querySelector('[data-video-approval-source] form'),form=original?.cloneNode(true),approve=form?.querySelector('button'),sourceCheck=form?.querySelector('[data-video-source-check]');
  if(approve){approve.disabled=true;approve.setAttribute('aria-describedby','video-review-status');}else status.textContent='This video is available to watch. Approval is not available for this export.';
  status.id='video-review-status';footer.append(status);if(form)footer.append(form);dialog.append(header,video,footer);document.body.append(dialog);
- const state={dialog,video,form,approve,busy:false,finished:false};active=state;
+ const state={dialog,video,form,approve,busy:false,finished:false};active=state;if(link.dataset.videoCanRequest==='true')import('./video-change-request.js').then(({attachVideoChangeRequest})=>{if(active===state)attachVideoChangeRequest({link,video,footer,state,close});}).catch(()=>{status.textContent='Change requests could not load. Close the player and reopen it to retry.';});
  const end=()=>{if(state.busy)return;dialog.close();};close.addEventListener('click',end);dialog.addEventListener('cancel',event=>{if(state.busy)event.preventDefault();});
  dialog.addEventListener('click',event=>{if(event.target!==dialog)return;const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)end();});
  dialog.addEventListener('close',()=>{video.pause();video.removeAttribute('src');video.load();dialog.remove();document.body.classList.remove('video-review-open');active=null;link.focus();});

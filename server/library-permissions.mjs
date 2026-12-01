@@ -61,6 +61,7 @@ export function accessFromForm(fields) {
 }
 
 const routes = {
+ 'video-feedback':['library'],
   social:['library'],
   'exercise-videos':['library'],
   'workout-videos':['library'],
@@ -79,6 +80,7 @@ const routes = {
   release: ['work', 'library'], export: ['work', 'library']
 };
 const actions = {
+ 'video-feedback-create':['library'],'video-feedback-status':['library'],
   'newsletter-calendar-save':['library','edit'],'social-save':['library','edit'],'social-submit':['library','edit'],'social-remove-file':['library','edit'],'social-file-upload':['library','edit'],'social-file-save':['library','edit'],'social-decision':['library','work'],
   'message-create':[], 'message-send':[], 'message-edit':[], 'message-delete':[], 'message-restore':[], 'message-members':[], 'message-preferences':[], 'message-read':[], 'message-file-save':[], 'message-file-upload':[],
   'recipe-photo-review':['library','edit'],
