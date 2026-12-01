@@ -1,0 +1,1 @@
+document.querySelector('[data-copy-feedback]')?.addEventListener('click',async()=>{const text=document.querySelector('[data-feedback-prompt]'),status=document.querySelector('[data-copy-status]');try{await navigator.clipboard.writeText(text.value);status.textContent='Copied.';}catch{text.focus();text.select();status.textContent='Select and copy the prompt above.';}});

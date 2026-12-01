@@ -1,3 +1,4 @@
+import {videoFeedbackRequest} from './video-feedback.mjs';
 import {socialPage,socialRequest} from './social-schedule.mjs';
 import {exerciseVideosPage,exerciseVideosCsv} from './exercise-videos.mjs';
 import {financeRequest,financePage,financeAuthorized} from './private-finance.mjs';
@@ -160,6 +161,7 @@ export async function handleStudio(req,res,{params,actor,api,load,env,fetcher=fe
     const dataStarted=performance.now();
     [data,meta]=await Promise.all([studioData(api,actor,load),displayEntry(env,'shelves').catch(()=>({}))]);
     res.setHeader('Server-Timing','workspace;dur='+(performance.now()-dataStarted).toFixed(1));
+    if(section==='video-feedback'){const body=await videoFeedbackRequest(req,res,{params,data,api});if(typeof body==='string')return write(res,200,body,section,actor,meta);return;}
     if(section==='social'){res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; worker-src 'self' blob:; connect-src 'self' https://vercel.com/api/blob https://vercel.com/api/blob/ https://*.private.blob.vercel-storage.com; style-src 'self'; img-src 'self' data: blob:; media-src 'self'; font-src 'self' blob:; frame-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");const body=await socialRequest(req,res,{params,data,api,env});if(typeof body==='string')return write(res,200,body,'social',actor,meta);return;}
     if(req.method==='POST'&&['people-task-create','people-task-edit','role-task-save','role-task-toggle'].includes(f.action)){
       const next=await peopleTaskAction(f,data,api);res.statusCode=303;res.setHeader('Location',url(next.section,next).replaceAll('&amp;','&'));return res.end();
@@ -441,6 +443,7 @@ export async function handleStudio(req,res,{params,actor,api,load,env,fetcher=fe
     if(['suppliers','supplier','products','product','product-figures','product-creatives','product-asset'].includes(section))body='<div class="product-space">'+body+'</div>';
     return write(res,200,body,section,actor,meta);
   }catch(error){
+    if(section==='video-feedback'&&req.method==='POST'&&f.action==='video-feedback-create'){res.statusCode=error instanceof HttpError?error.status:503;res.setHeader('Cache-Control','private, no-store');res.setHeader('Content-Type','application/json; charset=utf-8');return res.end(JSON.stringify({error:error instanceof HttpError?error.message:'The change request could not be saved. Your notes have not changed.'}));}
     if(req.method==='POST'&&(section==='product-upload'||f.action==='product-file-save')){
       res.statusCode=error instanceof HttpError?error.status:503;res.setHeader('Content-Type','application/json; charset=utf-8');res.setHeader('Cache-Control','private, no-store');return res.end(JSON.stringify({error:error instanceof HttpError?error.message:'Could not save this upload. Please retry.'}));
     }
@@ -508,5 +511,3 @@ export async function handleStudio(req,res,{params,actor,api,load,env,fetcher=fe
     return write(res,error instanceof HttpError?error.status:503,body,section,actor,meta);
   }
 }
-
-
