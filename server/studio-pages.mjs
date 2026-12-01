@@ -28,7 +28,7 @@ import { fieldLabel } from '../public/studio-fields.mjs';
 import { randomUUID } from 'node:crypto';
 import { recipeImage, recipePreview } from './studio-recipes.mjs';
 import { mealPlanForm, mealPlanPage } from './studio-mealplan-ui.mjs';
-import { bookAssetUrl, bookPage } from './studio-books.mjs';
+import { bookAssetUrl, bookPage, bookReviewList } from './studio-books.mjs';
 import { articleImage, articlePage } from './studio-articles.mjs';
 import { kinds, templates, blankFields, references, descendants, issues } from './studio-model.mjs';
 import { projectFor } from './studio-store.mjs';
@@ -267,7 +267,7 @@ function itemPageBody(params,data){
     '<div class="panel">'+(r.fields.modules||[]).map(m=>'<section><h2>'+esc(m.title)+'</h2><ul>'+(m.lessons||[]).map(title=>'<li>'+esc(title)+'</li>').join('')+'</ul></section>').join('')+'</div>';
   if(r.kind==='article'&&params.get('tab')!=='edit')return articlePage(r,data);
   if(r.kind==='mealplan'&&r.fields.plannerVersion===1&&params.get('tab')!=='edit')return mealPlanPage(params,data,r);
-  if(r.kind==='ebook'&&r.bookAssets&&params.get('tab')!=='edit')return bookPage(r,data);
+  if(r.kind==='ebook'&&r.bookAssets&&params.get('tab')!=='edit')return bookPage(r,data,{reviewDocument:params.get('document')==='1'});
   if(r.kind==='programme'&&!['edit','preview'].includes(params.get('tab')))return programmePage(params,data,r);
   if(r.kind==='programme-family'){
     const programmes=data.items.filter(x=>x.parent===r.id&&x.kind==='programme'&&x.status!=='Archived');
@@ -324,8 +324,9 @@ export function newItem(params,data,values={}){
     editorForm(r,data,{create:true,project:values.project||params.get('project')||'',entry:values.entry||params.get('entry')||'',unsaved:data.unsaved===true})+referenceData(data);
 }
 export function reviewPage(params,data){
+ if(params.get('kind')==='ebook')return heading('Book reviews','Review individual books and return feedback to their creators.')+bookReviewList(data);
  const rows=reviewQueue(data);
- return heading('Videos & website approvals','Approve finished videos during production. Give one final website sign-off for the whole offering.',button('Prepare website offering',url('offering-review')))+pages(params,rows,rs=>reviewRowsHtml(rs,data))+'<script type="module" src="/studio-review.js"></script>';
+ return heading('Videos & website approvals','Approve finished videos during production. Give one final website sign-off for the whole offering.',button('Prepare website offering',url('offering-review'))+button('Book reviews',url('review',{kind:'ebook'})))+pages(params,rows,rs=>reviewRowsHtml(rs,data))+'<script type="module" src="/studio-review.js"></script>';
 }
 export function calendar(data){
   const events=data.projects.flatMap(p=>[
