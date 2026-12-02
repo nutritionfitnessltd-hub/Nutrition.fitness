@@ -61,6 +61,16 @@ test('Joyce upload transport checks one post without rebuilding the workspace',a
  await handleStudio({method:'POST',headers:{accept:'application/json'},body:{action:'social-file-upload',pathname:socialPrefix(id,joyce)+randomUUID()+'.png',data:'invalid!',bytes:1}},res,{params:new URLSearchParams({studio:'social',id}),actor,api:async path=>{calls.push(path);return [{id,payload:r,revision:3}];},env,load:async()=>assert.fail('Must not rebuild the workspace')});
  assert.equal(res.statusCode,400);assert.equal(calls.length,1);assert.match(JSON.parse(res.body).error,/large-file/);
 });
+
+test('video token transport retains non-enumerable request headers and method on Vercel',async()=>{
+ const r=source();r.status='Draft';r.fields.socialPost.files=[];
+ const actor={id:joyce,role:'staff',access:{library:true,work:true,edit:true,all_library:true,upload_social_assets:true}};
+ const req={body:{action:'social-file-token',pathname:socialPrefix(id,joyce)+randomUUID()+'.mp4',bytes:8*1024*1024,multipart:true}};
+ Object.defineProperties(req,{headers:{get:()=>({accept:'application/json'})},method:{get:()=> 'POST'},url:{get:()=>'/content-library/?work=1&studio=social&id='+id}});
+ const res={headers:{},setHeader(k,v){this.headers[k]=v;},end(b){this.body=b;}};
+ await handleStudio(req,res,{params:new URLSearchParams({studio:'social',id}),actor,api:async()=>[{id,payload:r,revision:3}],env:{BLOB_READ_WRITE_TOKEN:'vercel_blob_rw_fixture_secret'},load:async()=>assert.fail('Must not rebuild the workspace')});
+ assert.equal(res.statusCode,200);assert.match(JSON.parse(res.body).clientToken,/^vercel_blob_client_fixture_/);assert.match(res.headers['Content-Type'],/application\/json/);
+});
 test('signed media endpoint denies revoked approvals and supports a bounded HEAD request',async()=>{
  const r=source(),address=deliveryMediaUrl(r,r.fields.socialPost.files[0],env),runtime={...env,SUPABASE_URL:'https://fixture.test',SUPABASE_SERVICE_ROLE_KEY:'fixture',SUPABASE_ANON_KEY:'fixture',SITE_URL:'https://fixture.test'};
  const handler=createSocialMediaHandler({env:runtime,fetcher:async()=>new Response(JSON.stringify([{id,payload:r,revision:r.revision}]),{headers:{'Content-Type':'application/json'}})});

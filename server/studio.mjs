@@ -164,7 +164,7 @@ export async function handleStudio(req,res,{params,actor,api,load,env,fetcher=fe
       const [row]=await api('/rest/v1/nufi_studio_items?select=id,payload,revision&id=eq.'+encodeURIComponent(params.get('id')||''),{service:true});
       const r=row&&{...row.payload,id:row.id,revision:row.revision};
       if(actor.role==='admin'||r&&(canAccess(actor,'all_library')||r.fields?.socialPost?.ownerId===actor.id||r.createdBy===actor.id)){
-        return await socialRequest({...req,body:f},res,{params,data:{actor,byId:new Map(r?[[r.id,r]]:[]),assigned:new Set()},api,env});
+        return await socialRequest({...req,body:f,headers:req.headers,method:req.method,url:req.url},res,{params,data:{actor,byId:new Map(r?[[r.id,r]]:[]),assigned:new Set()},api,env});
       }
     }
     const dataStarted=performance.now();

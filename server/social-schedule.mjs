@@ -118,7 +118,7 @@ export async function socialRequest(req,res,{params,data,api,env}){
  try{
   if(params.has('file'))return await sendSocialFile(req,res,params,data,env);
   if(req.method==='GET'){if(params.get('id'))data.socialDelivery=await socialDeliveryState(api,params.get('id'));return socialPage(params,data,env);}
-  if(f.type==='blob.generate-client-token'||['social-file-token','social-file-upload'].includes(f.action)){const result=await socialUpload({...req,body:f},params,data,env);res.statusCode=200;res.setHeader('Content-Type','application/json');res.end(JSON.stringify(result));return;}
+  if(f.type==='blob.generate-client-token'||['social-file-token','social-file-upload'].includes(f.action)){const result=await socialUpload({...req,body:f,headers:req.headers,method:req.method,url:req.url},params,data,env);res.statusCode=200;res.setHeader('Content-Type','application/json');res.end(JSON.stringify(result));return;}
   let r;
   if(f.action==='social-deliver'){r=socialRecord(data,f.id);if(data.actor.role!=='admin'&&(!reviewsKind(data.actor,'campaign')||r.fields.socialPost.reviewerId&&r.fields.socialPost.reviewerId!==data.actor.id))throw new HttpError(403,'Only an authorised approver can send this post to GHL.');revision(r,f);}
   else r=f.action==='social-file-save'?await socialAttach(f,params,data,api,env):await changeSocial(f,data,api);
