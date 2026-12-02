@@ -83,7 +83,7 @@ const routes = {
 };
 const actions = {
  'video-feedback-create':['library'],'video-feedback-status':['library'],
-  'newsletter-calendar-save':['library','edit'],'social-save':['library','edit'],'social-submit':['library','edit'],'social-remove-file':['library','edit'],'social-file-upload':['library','edit'],'social-file-save':['library','edit'],'social-decision':['library','work'],'social-deliver':['library','work'],
+  'newsletter-calendar-save':['library','edit'],'social-save':['library','edit'],'social-submit':['library','edit'],'social-remove-file':['library','edit'],'social-file-token':['library','edit'],'social-file-upload':['library','edit'],'social-file-save':['library','edit'],'social-decision':['library','work'],'social-deliver':['library','work'],
   'message-create':[], 'message-send':[], 'message-edit':[], 'message-delete':[], 'message-restore':[], 'message-members':[], 'message-preferences':[], 'message-read':[], 'message-file-save':[], 'message-file-upload':[],
   'recipe-photo-review':['library','edit'],
   'recipe-bulk-review':['library','edit'],

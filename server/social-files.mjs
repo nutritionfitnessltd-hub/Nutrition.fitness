@@ -18,7 +18,9 @@ export async function socialUpload(req,params,data,env,store={put,generate:handl
  if(f.action==='social-file-upload'){
   const info=pathInfo(r,data.actor,f.pathname);if(typeof f.data!=='string'||f.data.length>2800000||!/^[A-Za-z0-9+/]*={0,2}$/.test(f.data))throw new HttpError(400,'Use the large-file uploader for files over 2 MB.');const bytes=Buffer.from(f.data,'base64');if(!bytes.length||bytes.length>2*1024*1024||bytes.length!==Number(f.bytes))throw new HttpError(400,'The file size could not be verified.');return store.put(f.pathname,bytes,{access:'private',token:env.BLOB_READ_WRITE_TOKEN,contentType:info.type,addRandomSuffix:false,allowOverwrite:false});
  }
- return store.generate({request:req,body:f,token:env.BLOB_READ_WRITE_TOKEN,onBeforeGenerateToken:async path=>({allowedContentTypes:[pathInfo(r,data.actor,path).type],maximumSizeInBytes:limit,validUntil:Date.now()+15*60*1000,addRandomSuffix:false,allowOverwrite:false})});
+ if(f.action==='social-file-token'&&(!Number.isSafeInteger(f.bytes)||f.bytes<=0||f.bytes>limit||typeof f.multipart!=='boolean'))throw new HttpError(400,'Choose a supported asset up to 250 MB.');
+ const body=f.action==='social-file-token'?{type:'blob.generate-client-token',payload:{pathname:f.pathname,multipart:f.multipart,clientPayload:null}}:f;
+ return store.generate({request:req,body,token:env.BLOB_READ_WRITE_TOKEN,onBeforeGenerateToken:async path=>({allowedContentTypes:[pathInfo(r,data.actor,path).type],maximumSizeInBytes:f.action==='social-file-token'?f.bytes:limit,validUntil:Date.now()+60*60*1000,addRandomSuffix:false,allowOverwrite:false})});
 }
 export async function socialAttach(f,params,data,api,env,inspect=head){
  const r=socialUploadRecord(data,params.get('id')),info=pathInfo(r,data.actor,f.pathname),prior=r.fields.socialPost.files.find(x=>x.id===info.id);if(prior){if(prior.pathname!==f.pathname)throw new HttpError(409,'Asset conflict. Reload this post.');return r;}
