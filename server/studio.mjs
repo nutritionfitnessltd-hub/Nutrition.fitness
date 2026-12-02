@@ -1,4 +1,5 @@
 import {connectSocial} from './social-delivery.mjs';
+import {isSocialUpload,socialUploadFailure} from './social-upload-errors.mjs';
 import {videoFeedbackRequest} from './video-feedback.mjs';
 import {socialPage,socialRequest} from './social-schedule.mjs';
 import {exerciseVideosPage,exerciseVideosCsv} from './exercise-videos.mjs';
@@ -458,6 +459,7 @@ export async function handleStudio(req,res,{params,actor,api,load,env,fetcher=fe
     if(['suppliers','supplier','products','product','product-figures','product-creatives','product-asset'].includes(section))body='<div class="product-space">'+body+'</div>';
     return write(res,200,body,section,actor,meta);
   }catch(error){
+    if(section==='social'&&req.method==='POST'&&isSocialUpload(f))return socialUploadFailure(res,error,f,env);
     if(section==='video-feedback'&&req.method==='POST'&&f.action==='video-feedback-create'){res.statusCode=error instanceof HttpError?error.status:503;res.setHeader('Cache-Control','private, no-store');res.setHeader('Content-Type','application/json; charset=utf-8');return res.end(JSON.stringify({error:error instanceof HttpError?error.message:'The change request could not be saved. Your notes have not changed.'}));}
     if(req.method==='POST'&&(section==='product-upload'||f.action==='product-file-save')){
       res.statusCode=error instanceof HttpError?error.status:503;res.setHeader('Content-Type','application/json; charset=utf-8');res.setHeader('Cache-Control','private, no-store');return res.end(JSON.stringify({error:error instanceof HttpError?error.message:'Could not save this upload. Please retry.'}));

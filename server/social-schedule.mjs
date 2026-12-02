@@ -1,4 +1,5 @@
 import {queueSocialDelivery,transferSocial,socialDeliveryPanel,socialDeliveryState} from './social-delivery.mjs';
+import {isSocialUpload,socialUploadFailure} from './social-upload-errors.mjs';
 import {isNewsletterContent} from './studio-newsletters.mjs';
 import {randomUUID,createHash} from 'node:crypto';
 import {HttpError,uuid} from './platform.mjs';
@@ -124,5 +125,5 @@ export async function socialRequest(req,res,{params,data,api,env}){
   if(f.action==='social-deliver'||f.action==='social-decision'&&f.decision==='approve'&&f.deliveryMode){await queueSocialDelivery(r,f.deliveryMode,api);await transferSocial({record:r,api,env});}
   if(wantsJson){res.statusCode=200;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({saved:true,revision:r.revision,url:(r.fields?.newsletterCalendar?url('social',{month:r.fields.date.slice(0,7)}):address(r.id)).replaceAll('&amp;','&')}));return;}
   res.statusCode=303;res.setHeader('Location',(r.fields?.newsletterCalendar?url('social',{month:r.fields.date.slice(0,7)}):address(r.id)).replaceAll('&amp;','&'));res.end();
- }catch(e){if(!wantsJson)throw e;res.statusCode=e instanceof HttpError?e.status:503;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({error:e instanceof HttpError?e.message:'The social schedule could not save. Retry; your draft is unchanged.'}));}
+ }catch(e){if(isSocialUpload(f))return socialUploadFailure(res,e,f,env);if(!wantsJson)throw e;res.statusCode=e instanceof HttpError?e.status:503;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({error:e instanceof HttpError?e.message:'The social schedule could not save. Retry; your draft is unchanged.'}));}
 }

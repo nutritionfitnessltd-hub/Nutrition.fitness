@@ -20,6 +20,7 @@ import {verifyTeamPassword,readTeamPasswordLink,completeTeamPassword,teamPasswor
 import { requireLibraryNda, ndaAdminScreen } from './library-nda.mjs';
 import { studioFrame } from './studio-ui.mjs';
 import { handleStudio } from './studio.mjs';
+import {isSocialUpload,socialUploadFailure} from './social-upload-errors.mjs';
 import { accountPreview, workingCopy, copyResponse } from './account-preview.mjs';
 import {myAccountScreen,changeMyAccount} from './my-account.mjs';
 import { assetButton, assetScreen } from './library-assets.mjs';
@@ -361,6 +362,7 @@ export async function handleLibraryWork(req,res,{env,load,params,apiFactory=plat
     requireAccess(actor,'work');
     return writePage(res,200,await dashboard(params,api,actor,load),actor);
   }catch(e){
+    if(studio==='social'&&req.method==='POST'&&isSocialUpload(f))return socialUploadFailure(res,e,f,env);
     const status=e instanceof HttpError?e.status:503;
     const message=e instanceof HttpError?e.message:'The workspace could not complete this request. Please try again.';
     if(welcomeJson)return json(status,{error:message});
