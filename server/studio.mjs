@@ -159,7 +159,7 @@ export async function handleStudio(req,res,{params,actor,api,load,env,fetcher=fe
       // retains the existing assignment/dependency checks below.
       if(actor.role==='admin'||r&&canReadContent(scoped,r))return await sendRecipeStagingImage(req,res,params,scoped);
     }
-    if(section==='social'&&req.method==='POST'&&(f.type==='blob.generate-client-token'||['social-file-upload','social-file-save'].includes(f.action))){
+    if(section==='social'&&req.method==='POST'&&(f.type==='blob.generate-client-token'||['social-file-token','social-file-upload','social-file-save'].includes(f.action))){
       const [row]=await api('/rest/v1/nufi_studio_items?select=id,payload,revision&id=eq.'+encodeURIComponent(params.get('id')||''),{service:true});
       const r=row&&{...row.payload,id:row.id,revision:row.revision};
       if(actor.role==='admin'||r&&(canAccess(actor,'all_library')||r.fields?.socialPost?.ownerId===actor.id||r.createdBy===actor.id)){

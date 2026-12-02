@@ -54,6 +54,24 @@ test('upload token is scoped and private attachment can seek only through author
  await sendSocialFile({headers:{range:'bytes=2-4'}},res,params,f.data(f.owner),env,async(p,o)=>{assert.equal(o.headers.Range,'bytes=2-4');return {headers:new Headers({'content-range':'bytes 2-4/8'}),stream:new ReadableStream({start(c){c.enqueue(new Uint8Array([1,2,3]));c.close();}})};});assert.equal(res.statusCode,206);assert.equal(bytes,3);assert.equal(headers['Content-Range'],'bytes 2-4/8');
  await assert.rejects(()=>sendSocialFile({headers:{}},res,params,f.data(f.outsider),env,async()=>{throw Error('must not read');}),/outside/);
 });
+
+test('signed contributor session issues a real multipart video token through the workspace route',async()=>{
+ const f=fixture(),r=await changeSocial({...f.fields,ownerId:f.admin.id},f.data(),f.api),key='x'.repeat(64);
+ const person=f.people.find(p=>p.id===f.owner.id);person.code_hash='fixture-password-hash';person.access={library:true,work:true,edit:true,all_library:true,upload_social_assets:true};
+ const sign=v=>createHmac('sha256',key).update('library-work:v1:'+v).digest('base64url'),claims=Buffer.from(JSON.stringify({role:'staff',id:person.id,generation:sign(person.code_hash),expires:Date.now()/1000+3600})).toString('base64url');
+ const pathname=socialPrefix(r.id,person.id)+randomUUID()+'.mp4',body={action:'social-file-token',pathname,bytes:8*1024*1024,multipart:true};
+ const request=async(input=body,origin='https://fixture.test',cookie='__Host-nufi-library-work='+claims+'.'+sign(claims))=>{const res={headers:{},setHeader(k,v){this.headers[k]=v;},end(b){this.body=b;}};await handleLibraryWork({method:'POST',body:input,headers:{origin,host:'fixture.test',cookie,accept:'application/json'}},res,{params:new URLSearchParams({work:'1',studio:'social',id:r.id}),env:{NUFI_LIBRARY_CATALOGUE_KEY:key,BLOB_READ_WRITE_TOKEN:'vercel_blob_rw_fixture_secret'},apiFactory:()=>f.api,load:async()=>assert.fail('Upload token must not rebuild the catalogue')});return res;};
+ const result=await request();assert.equal(result.statusCode,200);assert.match(result.headers['Content-Type'],/application\/json/);
+ const token=JSON.parse(result.body).clientToken;assert.match(token,/^vercel_blob_client_fixture_/);
+ const payload=JSON.parse(Buffer.from(Buffer.from(token.split('_')[4],'base64').toString().split('.')[1],'base64').toString());
+ assert.equal(payload.pathname,pathname);assert.equal(payload.maximumSizeInBytes,body.bytes);assert.equal(payload.allowOverwrite,false);assert.deepEqual(payload.allowedContentTypes,['video/mp4']);
+ assert.equal((await request({...body,bytes:251*1024*1024})).statusCode,400);
+ assert.equal((await request({...body,pathname:pathname.replace(person.id,f.outsider.id)})).statusCode,400);
+ assert.equal((await request(body,'https://other.test')).statusCode,403);
+ assert.equal((await request(body,'https://fixture.test','')).statusCode,401);
+ person.access.upload_social_assets=false;assert.equal((await request()).statusCode,403);
+ assert.equal(f.rows.get(r.id).revision,r.revision);assert.equal(f.rows.get(r.id).payload.fields.socialPost.files.length,0);
+});
 test('month/list views escape user text and permission routes allow reviewers without edit access',async()=>{
  const f=fixture(),r=await changeSocial({...f.fields,title:'<img onerror=bad>',format:'Text'},f.data(),f.api);let html=socialPage(new URLSearchParams({month:'2026-12'}),f.data(),{});assert.match(html,/social-calendar/);assert.match(html,/&lt;img onerror=bad&gt;/);assert.match(html,/Awaiting approval/);assert.match(socialPage(new URLSearchParams({month:'2026-12',view:'list'}),f.data(),{}),/social-list/);
  assert.doesNotThrow(()=>authorizeStudioRequest(f.reviewer,'social','POST',{action:'social-decision'}));assert.throws(()=>authorizeStudioRequest(f.reviewer,'social','POST',{action:'social-save'}),/access/);
