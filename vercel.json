@@ -5,10 +5,16 @@
   "outputDirectory": "dist",
   "trailingSlash": true,
   "functions": {
-    "api/role-task-sync.js": {"maxDuration": 120},
-    "api/workspace-assistant.js": {"maxDuration": 120},
+    "api/role-task-sync.js": {
+      "maxDuration": 120
+    },
+    "api/workspace-assistant.js": {
+      "maxDuration": 120
+    },
     "api/content.js": {
-      "regions": ["lhr1"],
+      "regions": [
+        "lhr1"
+      ],
       "maxDuration": 120,
       "includeFiles": "server/{guest-catalogue.enc,brand-assets/**,recipe-staging-images/**}"
     },
@@ -16,6 +22,12 @@
       "includeFiles": "server/guest-catalogue.enc"
     },
     "api/newsletter-sync.js": {
+      "maxDuration": 120
+    },
+    "api/social-sync.js": {
+      "maxDuration": 120
+    },
+    "api/social-media.js": {
       "maxDuration": 120
     }
   },
@@ -97,10 +109,20 @@
     "NUFI_AUTH_CAPTCHA_READY": "false"
   },
   "crons": [
-    {"path":"/api/role-task-sync/","schedule":"0 * * * *"},
-    {"path":"/api/publication-sync/","schedule":"*/5 * * * *"},
+    {
+      "path": "/api/role-task-sync/",
+      "schedule": "0 * * * *"
+    },
+    {
+      "path": "/api/publication-sync/",
+      "schedule": "*/5 * * * *"
+    },
     {
       "path": "/api/newsletter-sync/",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/social-sync/",
       "schedule": "*/5 * * * *"
     }
   ]

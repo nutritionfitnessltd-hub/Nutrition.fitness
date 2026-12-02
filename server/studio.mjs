@@ -1,3 +1,4 @@
+import {connectSocial} from './social-delivery.mjs';
 import {videoFeedbackRequest} from './video-feedback.mjs';
 import {socialPage,socialRequest} from './social-schedule.mjs';
 import {exerciseVideosPage,exerciseVideosCsv} from './exercise-videos.mjs';
@@ -158,6 +159,13 @@ export async function handleStudio(req,res,{params,actor,api,load,env,fetcher=fe
       // retains the existing assignment/dependency checks below.
       if(actor.role==='admin'||r&&canReadContent(scoped,r))return await sendRecipeStagingImage(req,res,params,scoped);
     }
+    if(section==='social'&&req.method==='POST'&&(f.type==='blob.generate-client-token'||['social-file-upload','social-file-save'].includes(f.action))){
+      const [row]=await api('/rest/v1/nufi_studio_items?select=id,payload,revision&id=eq.'+encodeURIComponent(params.get('id')||''),{service:true});
+      const r=row&&{...row.payload,id:row.id,revision:row.revision};
+      if(actor.role==='admin'||r&&(canAccess(actor,'all_library')||r.fields?.socialPost?.ownerId===actor.id||r.createdBy===actor.id)){
+        return await socialRequest({...req,body:f},res,{params,data:{actor,byId:new Map(r?[[r.id,r]]:[]),assigned:new Set()},api,env});
+      }
+    }
     const dataStarted=performance.now();
     [data,meta]=await Promise.all([studioData(api,actor,load),displayEntry(env,'shelves').catch(()=>({}))]);
     res.setHeader('Server-Timing','workspace;dur='+(performance.now()-dataStarted).toFixed(1));
@@ -285,6 +293,7 @@ export async function handleStudio(req,res,{params,actor,api,load,env,fetcher=fe
       if(f.action?.startsWith('product-')){
         const next=await changeProducts(params,f,data,api);res.statusCode=303;res.setHeader('Location',url(next.section,next).replaceAll('&amp;','&'));return res.end();
       }
+      if(f.action==='ghl-social-connect'){await connectSocial(f,data,api,env);res.statusCode=303;res.setHeader('Location',url('connections').replaceAll('&amp;','&'));return res.end();}
       if(f.action?.startsWith('ghl-sync-')){await saveNewsletterConnection(f,data,api,env,fetcher);res.statusCode=303;res.setHeader('Location',url('connections').replaceAll('&amp;','&'));return res.end();}
       if(f.action==='project-template-save'){const next=await saveProjectTemplate(f,data,api);res.statusCode=303;res.setHeader('Location',url(next.section,next).replaceAll('&amp;','&'));return res.end();}
       if(f.action==='project-setup')return write(res,200,projectCreatePage(params,data,f),'project-create',actor,meta);

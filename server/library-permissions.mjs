@@ -3,6 +3,7 @@ import { HttpError } from './platform.mjs';
 
 export const accessOptions = [
   ['administrator', 'Full workspace administrator', 'Manage all content, product costs, publishing, team settings and permissions.'],
+  ['upload_social_assets', 'Upload social assets for approval', 'Upload assets and submit readable social posts for approval. Does not grant caption editing or publishing.'],
   ['library', 'Content library', 'Browse and read working content.'],
   ['all_library', 'All company content (read only)', 'Read all company library content, including unfinished drafts. Editing still requires an assignment or authorship.'],
   ['shared_library', 'Shared content & brand assets', 'Read approved or explicitly shared content and brand assets. Editing still requires an assignment.'],
@@ -22,7 +23,7 @@ export const reviewOptions = [
   ['review_challenges', 'Challenges', ['challenge']],
   ['review_marketing', 'Messages, marketing & creative assets', ['communication','campaign','workflow','asset']]
 ];
-export const defaultAccess = Object.freeze(Object.fromEntries([...accessOptions.map(([key]) => [key, !['administrator','shared_library','all_library'].includes(key)]), ...reviewOptions.map(([key]) => [key, false])]));
+export const defaultAccess = Object.freeze(Object.fromEntries([...accessOptions.map(([key]) => [key, !['administrator','shared_library','all_library','upload_social_assets'].includes(key)]), ...reviewOptions.map(([key]) => [key, false])]));
 const keys = new Set(Object.keys(defaultAccess));
 export function accessFor(actor) {
   // NULL is the migration-compatible legacy setting. Invalid saved values fail closed.
@@ -30,6 +31,7 @@ export function accessFor(actor) {
   if (actor?.role !== 'staff') return {};
   const raw = actor.access == null ? defaultAccess : actor.access;
   const access = Object.fromEntries([...keys].map(key => [key, raw?.[key] === true]));
+  access.upload_social_assets &&= access.library && access.edit;
   access.studio &&= access.library && access.edit;
   access.shared_library &&= access.library;
   access.all_library &&= access.library;
@@ -81,7 +83,7 @@ const routes = {
 };
 const actions = {
  'video-feedback-create':['library'],'video-feedback-status':['library'],
-  'newsletter-calendar-save':['library','edit'],'social-save':['library','edit'],'social-submit':['library','edit'],'social-remove-file':['library','edit'],'social-file-upload':['library','edit'],'social-file-save':['library','edit'],'social-decision':['library','work'],
+  'newsletter-calendar-save':['library','edit'],'social-save':['library','edit'],'social-submit':['library','edit'],'social-remove-file':['library','edit'],'social-file-upload':['library','edit'],'social-file-save':['library','edit'],'social-decision':['library','work'],'social-deliver':['library','work'],
   'message-create':[], 'message-send':[], 'message-edit':[], 'message-delete':[], 'message-restore':[], 'message-members':[], 'message-preferences':[], 'message-read':[], 'message-file-save':[], 'message-file-upload':[],
   'recipe-photo-review':['library','edit'],
   'recipe-bulk-review':['library','edit'],

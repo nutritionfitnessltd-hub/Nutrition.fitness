@@ -5,7 +5,7 @@ import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import {HttpError,uuid} from './platform.mjs';
 import {saveRecord} from './studio-store.mjs';
-import {socialRecord} from './social-schedule.mjs';
+import {socialRecord,socialUploadRecord} from './social-schedule.mjs';
 import {videoRange} from './production-video.mjs';
 import {esc,url} from './studio-ui.mjs';
 export const socialTypes={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',mp4:'video/mp4',webm:'video/webm',pdf:'application/pdf',zip:'application/zip'};
@@ -14,14 +14,14 @@ export const socialPrefix=(id,actorId)=>'nutrition-library/social-assets/v1/'+cr
 function pathInfo(r,actor,path){const prefix=socialPrefix(r.id,actor.id),tail=typeof path==='string'&&path.startsWith(prefix)?path.slice(prefix.length):'',m=/^([a-f0-9-]{36})\.([a-z0-9]+)$/.exec(tail);if(!m||!socialTypes[m[2]])throw new HttpError(400,'Choose a supported social asset.');return {id:uuid(m[1]),type:socialTypes[m[2]]};}
 export function socialFiles(r){const files=r.fields.socialPost.files||[];return '<div class="social-asset-grid">'+files.map(f=>{const src=url('social',{id:r.id,file:f.id});return '<figure>'+(f.type.startsWith('image/')?'<img src="'+src+'" alt="'+esc(f.name)+'" loading="lazy">':f.type.startsWith('video/')?'<video controls preload="metadata" src="'+src+'"></video>':'')+'<figcaption><a href="'+src+'" target="_blank" rel="noopener">'+esc(f.name)+'</a> · '+(f.bytes/1024/1024).toFixed(1)+' MB</figcaption></figure>';}).join('')+'</div>';}
 export async function socialUpload(req,params,data,env,store={put,generate:handleUpload}){
- const r=socialRecord(data,params.get('id'),true),f=req.body;if(!env.BLOB_READ_WRITE_TOKEN)throw new HttpError(503,'Private uploads are not connected.');if(r.fields.socialPost.files.length>=10)throw new HttpError(400,'Use up to 10 assets per post.');
+ const r=socialUploadRecord(data,params.get('id')),f=req.body;if(!env.BLOB_READ_WRITE_TOKEN)throw new HttpError(503,'Private uploads are not connected.');if(r.fields.socialPost.files.length>=10)throw new HttpError(400,'Use up to 10 assets per post.');
  if(f.action==='social-file-upload'){
   const info=pathInfo(r,data.actor,f.pathname);if(typeof f.data!=='string'||f.data.length>2800000||!/^[A-Za-z0-9+/]*={0,2}$/.test(f.data))throw new HttpError(400,'Use the large-file uploader for files over 2 MB.');const bytes=Buffer.from(f.data,'base64');if(!bytes.length||bytes.length>2*1024*1024||bytes.length!==Number(f.bytes))throw new HttpError(400,'The file size could not be verified.');return store.put(f.pathname,bytes,{access:'private',token:env.BLOB_READ_WRITE_TOKEN,contentType:info.type,addRandomSuffix:false,allowOverwrite:false});
  }
  return store.generate({request:req,body:f,token:env.BLOB_READ_WRITE_TOKEN,onBeforeGenerateToken:async path=>({allowedContentTypes:[pathInfo(r,data.actor,path).type],maximumSizeInBytes:limit,validUntil:Date.now()+15*60*1000,addRandomSuffix:false,allowOverwrite:false})});
 }
 export async function socialAttach(f,params,data,api,env,inspect=head){
- const r=socialRecord(data,params.get('id'),true),info=pathInfo(r,data.actor,f.pathname),prior=r.fields.socialPost.files.find(x=>x.id===info.id);if(prior){if(prior.pathname!==f.pathname)throw new HttpError(409,'Asset conflict. Reload this post.');return r;}
+ const r=socialUploadRecord(data,params.get('id')),info=pathInfo(r,data.actor,f.pathname),prior=r.fields.socialPost.files.find(x=>x.id===info.id);if(prior){if(prior.pathname!==f.pathname)throw new HttpError(409,'Asset conflict. Reload this post.');return r;}
  if(Number(f.revision)!==r.revision)throw new HttpError(409,'This post changed. Reload it before attaching the uploaded asset.');if(r.fields.socialPost.files.length>=10)throw new HttpError(400,'Use up to 10 assets per post.');
  const name=String(f.name||'').trim().replace(/[\\/\u0000-\u001f\u007f]/g,'-').slice(0,200);if(!name)throw new HttpError(400,'Give the asset a filename.');
  const blob=await inspect(f.pathname,{token:env.BLOB_READ_WRITE_TOKEN});if(blob.pathname!==f.pathname||blob.contentType!==info.type||blob.size<=0||blob.size>limit||!new URL(blob.url).hostname.endsWith('.private.blob.vercel-storage.com'))throw new HttpError(400,'This private upload could not be verified.');
