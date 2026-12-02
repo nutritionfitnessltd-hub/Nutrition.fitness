@@ -77,7 +77,8 @@ export async function transferSocial({record,api,env,client,now=Date.now()}){
   state={...state,pendingCreate:false,postId:remote._id,status:remote.status,syncedAt:new Date().toISOString(),detail:remote.status==='scheduled'?'Scheduled in GHL for '+new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',dateStyle:'medium',timeStyle:'short'}).format(new Date(record.fields.socialPost.publishAt))+' UK time':'Saved in GHL for manual scheduling.',lease:null,leaseUntil:null};await persist();return {status:state.status,postId:state.postId};
  }catch(e){state={...state,status:state.pendingCreate?'needs-check':'failed',detail:e instanceof HttpError?e.message:'GHL could not confirm this transfer.',lease:null,leaseUntil:null};await persist();return {status:state.status};}
 }
-export async function runSocialTransfers({api,env}){
+export async function runSocialTransfers({api,env,fetcher=fetch}){
+ const connection=await ensureSocialConnection(api,env,fetcher);if(!connection.enabled)return {connection:'needs-attention',results:[]};
  const rows=await api('/rest/v1/nufi_studio_items?select=id,payload,revision&id=like.studio:social-delivery:*&payload->fields->>status=in.(queued,failed,transferring)&order=updated_at.asc&limit=2',service),results=[];
  for(const row of rows.filter(r=>['queued','failed','transferring'].includes(r.payload.fields.status)).slice(0,2)){const [source]=await api(path(row.payload.fields.sourceId),service);if(source)results.push(await transferSocial({record:{...source.payload,id:source.id,revision:source.revision},api,env}));}return {results};
 }
@@ -87,11 +88,18 @@ export function socialDeliveryPanel(r,state,data){
 }
 export async function socialConnectionPanel(data,api){
  if(data.actor.role!=='admin')return '';const c=await socialConnection(api);
- return '<section class="panel"><h2>GHL Social Planner</h2><p>'+(c.enabled?'Connected':'Not connected')+'</p><p>Approval can save a GHL draft for manual scheduling, or schedule at the approved planned time. Connect one active account for each selected channel.</p>'+form('ghl-social-connect',input('token','GHL private integration token','','password','autocomplete="off"')+'<p>Leave blank to check the existing newsletter token. Required scopes: socialplanner/account.readonly, socialplanner/post.write, medias.write.</p>',{section:'connections'},'Connect / check Social Planner')+button('Open GHL Social Planner',ghlSocialUrl)+'</section>';
+ return '<section class="panel"><h2>GHL Social Planner</h2><p>'+(c.enabled?'Connected':'Not connected')+'</p>'+(c.detail?'<p role="status">'+esc(c.detail)+'</p>':'')+'<p>Approval can save a GHL draft for manual scheduling, or schedule at the approved planned time. Connect one active account for each selected channel.</p>'+form('ghl-social-connect',input('token','GHL private integration token','','password','autocomplete="off"')+'<p>Leave blank to check the existing newsletter token. Required scopes: socialplanner/account.readonly, socialplanner/post.write, medias.write.</p>',{section:'connections'},'Connect / check Social Planner')+button('Open GHL Social Planner',ghlSocialUrl)+'</section>';
 }
-export async function connectSocial(f,data,api,env){
+export async function connectSocial(f,data,api,env,fetcher=fetch){
  if(data.actor.role!=='admin')throw new HttpError(403,'Administrator access is required.');
  const prior=await socialConnection(api),newsletter=await readNewsletterConnection(api),sealed=prior.sealedToken||newsletter.sealedToken,token=f.token?.trim()||(sealed?openGhlToken(sealed,env):'');
- const accounts=await ghlSocialClient(token).accounts();if(!accounts.length)throw new HttpError(400,'Connect your social accounts in GHL Social Planner first.');
- await api('/rest/v1/nufi_library_display?on_conflict=id',{service:true,method:'POST',headers:{Prefer:'resolution=merge-duplicates'},payload:{id:configId,payload:{enabled:true,sealedToken:sealGhlToken(token,env),locationId:ghlLocation,connectedAt:new Date().toISOString(),connectedBy:data.actor.id}}});
+ const accounts=await ghlSocialClient(token,fetcher).accounts();if(!accounts.length)throw new HttpError(400,'Connect your social accounts in GHL Social Planner first.');
+ await api('/rest/v1/nufi_library_display?on_conflict=id',{service:true,method:'POST',headers:{Prefer:'resolution=merge-duplicates'},payload:{id:configId,payload:{enabled:true,sealedToken:sealGhlToken(token,env),locationId:ghlLocation,connectedAt:new Date().toISOString(),connectedBy:data.actor.id,checkedAt:new Date().toISOString(),detail:'Connected account access verified.'}}});
+}
+
+export async function ensureSocialConnection(api,env,fetcher=fetch){
+ const current=await socialConnection(api);if(current.enabled&&current.sealedToken)return current;
+ if(current.checkedAt&&Date.now()-Date.parse(current.checkedAt)<15*60*1000)return current;
+ try{await connectSocial({},{actor:{role:'admin',id:'system:social-connection-check'}},api,env,fetcher);return await socialConnection(api);}
+ catch(e){const result={...current,enabled:false,checkedAt:new Date().toISOString(),detail:e instanceof HttpError?e.message:'GHL Social Planner access could not be checked.'};await api('/rest/v1/nufi_library_display?on_conflict=id',{service:true,method:'POST',headers:{Prefer:'resolution=merge-duplicates'},payload:{id:configId,payload:result}});return result;}
 }
