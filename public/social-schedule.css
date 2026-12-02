@@ -13,3 +13,7 @@
 .social-newsletter-card{border-left-color:#99642f;background:#fffcf7}.social-newsletter-card:hover{background:#faf0e1}
 
 .social-newsletter-entry{margin:8px 0}.social-newsletter-entry .social-card{margin:0 0 4px}.social-newsletter-entry>.btn{font-size:12px;padding:5px 8px}
+
+/* Post actions and asset upload controls share a stable row on desktop. */
+.social-post-navigation{margin:20px 0}.studio-actions:has(>form[action*="studio=social"]){align-items:center;gap:12px;margin:20px 0}.studio-actions>form[action*="studio=social"]{margin:0}.social-upload-controls{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}.social-upload-controls label{display:flex;flex-direction:column;gap:8px;flex:1 1 340px;min-width:0;margin:0}.social-upload-controls input[type=file]{display:block;width:100%;min-height:44px;padding:8px;box-sizing:border-box}.social-upload-controls button{flex:0 0 auto;min-height:44px;margin:0}.social-upload [role=status]:empty{display:none}.social-upload [role=status]{padding:12px;background:#edf4f3;border-radius:8px;overflow-wrap:anywhere}.social-upload .meta{font-size:13px;line-height:1.5;margin:12px 0 0}.social-preview{margin:24px 0}.social-upload{margin-top:24px}
+@media(max-width:600px){.social-upload-controls{align-items:stretch;flex-direction:column}.social-upload-controls label{flex:auto}.social-upload-controls button{width:100%}.social-post-navigation>.btn{flex:1 1 auto;text-align:center}}
