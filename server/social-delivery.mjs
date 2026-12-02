@@ -63,7 +63,7 @@ export async function transferSocial({record,api,env,client,now=Date.now()}){
  const lease=randomUUID();state={...state,lease,leaseUntil:new Date(now+3*60*1000).toISOString(),status:'transferring'};
  row=await saveState(api,row,state);const persist=async()=>{row=await saveState(api,row,state);};
  try{
-  if(!client){const connection=await socialConnection(api);if(!connection.enabled||!connection.sealedToken)throw new HttpError(503,'Connect GHL Social Planner under Connections.');client=ghlSocialClient(openGhlToken(connection.sealedToken,env));}
+  if(!client){const connection=await socialConnection(api);if(!connection.enabled||!connection.sealedToken)throw new HttpError(503,'Connect GHL Social Planner under Connections.');client=ghlSocialClient(openGhlToken(connection.sealedToken,env),fetch,connection.apiVersion||'v3');}
   const accounts=await client.accounts();
   const exports=(record.fields.socialPost.files||[]).filter(f=>mediaTypes.has(f.type));
   // Validate the full post before any external media or post is created.
@@ -93,13 +93,13 @@ export async function socialConnectionPanel(data,api){
 export async function connectSocial(f,data,api,env,fetcher=fetch){
  if(data.actor.role!=='admin')throw new HttpError(403,'Administrator access is required.');
  const prior=await socialConnection(api),newsletter=await readNewsletterConnection(api),sealed=prior.sealedToken||newsletter.sealedToken,token=f.token?.trim()||(sealed?openGhlToken(sealed,env):'');
- const accounts=await ghlSocialClient(token,fetcher).accounts();if(!accounts.length)throw new HttpError(400,'Connect your social accounts in GHL Social Planner first.');
- await api('/rest/v1/nufi_library_display?on_conflict=id',{service:true,method:'POST',headers:{Prefer:'resolution=merge-duplicates'},payload:{id:configId,payload:{enabled:true,sealedToken:sealGhlToken(token,env),locationId:ghlLocation,connectedAt:new Date().toISOString(),connectedBy:data.actor.id,checkedAt:new Date().toISOString(),detail:'Connected account access verified.'}}});
+ let accounts,apiVersion=prior.apiVersion||'v3';try{accounts=await ghlSocialClient(token,fetcher,apiVersion).accounts();}catch(e){if(e.upstreamStatus!==401||apiVersion!=='v3')throw e;apiVersion='2021-07-28';accounts=await ghlSocialClient(token,fetcher,apiVersion).accounts();}if(!accounts.length)throw new HttpError(400,'Connect your social accounts in GHL Social Planner first.');
+ await api('/rest/v1/nufi_library_display?on_conflict=id',{service:true,method:'POST',headers:{Prefer:'resolution=merge-duplicates'},payload:{id:configId,payload:{enabled:true,apiVersion,lastCheckVersion:2,sealedToken:sealGhlToken(token,env),locationId:ghlLocation,connectedAt:new Date().toISOString(),connectedBy:data.actor.id,checkedAt:new Date().toISOString(),detail:'Connected account access verified.'}}});
 }
 
 export async function ensureSocialConnection(api,env,fetcher=fetch){
  const current=await socialConnection(api);if(current.enabled&&current.sealedToken)return current;
- if(current.checkedAt&&Date.now()-Date.parse(current.checkedAt)<15*60*1000)return current;
+ if(current.lastCheckVersion===2&&current.checkedAt&&Date.now()-Date.parse(current.checkedAt)<15*60*1000)return current;
  try{await connectSocial({},{actor:{role:'admin',id:'system:social-connection-check'}},api,env,fetcher);return await socialConnection(api);}
- catch(e){const result={...current,enabled:false,checkedAt:new Date().toISOString(),detail:e instanceof HttpError?e.message:'GHL Social Planner access could not be checked.'};await api('/rest/v1/nufi_library_display?on_conflict=id',{service:true,method:'POST',headers:{Prefer:'resolution=merge-duplicates'},payload:{id:configId,payload:result}});return result;}
+ catch(e){const result={...current,enabled:false,lastCheckVersion:2,checkedAt:new Date().toISOString(),detail:e instanceof HttpError?e.message:'GHL Social Planner access could not be checked.'};await api('/rest/v1/nufi_library_display?on_conflict=id',{service:true,method:'POST',headers:{Prefer:'resolution=merge-duplicates'},payload:{id:configId,payload:result}});return result;}
 }

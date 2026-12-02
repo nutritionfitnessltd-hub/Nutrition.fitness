@@ -19,3 +19,11 @@ test('missing Social Planner permission stays disconnected and reports the HTTP 
  const c=await ensureSocialConnection(f.api,env,fetcher);assert.equal(c.enabled,false);assert.match(c.detail,/HTTP 403/);assert.ok(!JSON.stringify(c).includes(token));
  await ensureSocialConnection(f.api,env,fetcher);assert.equal(calls,1);
 });
+test('legacy private integrations are tested read-only and retain their working API version',async()=>{
+ const f=fixture(),versions=[];const fetcher=async(url,o)=>{versions.push(o.headers.Version);assert.equal(o.method,'GET');return o.headers.Version==='v3'?new Response(JSON.stringify({message:'Invalid version'}),{status:401}):new Response(JSON.stringify({results:{accounts:[{id:'fixture-account'}]}}));};
+ const c=await ensureSocialConnection(f.api,env,fetcher);assert.equal(c.enabled,true);assert.equal(c.apiVersion,'2021-07-28');assert.deepEqual(versions,['v3','2021-07-28']);
+});
+test('GHL scope diagnostics are preserved without disclosing the saved token',async()=>{
+ const f=fixture();const c=await ensureSocialConnection(f.api,env,async()=>new Response(JSON.stringify({message:'Token '+token+' lacks socialplanner/account.readonly'}),{status:401}));
+ assert.equal(c.enabled,false);assert.match(c.detail,/socialplanner\/account.readonly/);assert.ok(!c.detail.includes(token));assert.equal(c.lastCheckVersion,2);
+});

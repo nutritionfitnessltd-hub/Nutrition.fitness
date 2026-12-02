@@ -123,7 +123,7 @@
     },
     {
       "path": "/api/social-sync/",
-      "schedule": "*/5 * * * *"
+      "schedule": "* * * * *"
     }
   ]
 }
