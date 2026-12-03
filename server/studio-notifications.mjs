@@ -32,7 +32,7 @@ const recordFrom=row=>row?{...row.payload,revision:row.revision}:null;
 async function saveNotification(api,actor,record,expected){
   if(actor.role!=='system')return saveRecord(api,actor,record,expected);
   // Server task and human-message events may record delivery only, never content.
-  if(((actor.id==='task-workflow'&&record.fields?.type==='task-workflow')||(actor.id==='team-message'&&record.fields?.type==='team-message'))&&record.kind==='notification'&&record.id.startsWith(notificationPrefix)){
+  if(((actor.id==='daily-brief'&&record.fields?.type==='daily-brief')||(actor.id==='task-workflow'&&record.fields?.type==='task-workflow')||(actor.id==='team-message'&&record.fields?.type==='team-message'))&&record.kind==='notification'&&record.id.startsWith(notificationPrefix)){
     const rows=await api('/rest/v1/rpc/nufi_studio_save',{service:true,method:'POST',payload:{item:record.id,expected,document:record,editor_name:'system:'+actor.id}});
     if(!rows.length)throw new HttpError(409,'The email delivery state changed.');return rows[0];
   }
@@ -79,7 +79,7 @@ export async function sendExchange(env,notification,fetcher=fetch){
   try{
     const response=await fetcher('https://graph.microsoft.com/v1.0/users/'+encodeURIComponent(sender)+'/sendMail',{
       method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
-      body:JSON.stringify({message:{subject:notification.title,body:{contentType:'HTML',content:notificationHtml(message)},toRecipients:[{emailAddress:{address:email(notification.recipient)}}],internetMessageHeaders:[{name:'x-nufi-notification-id',value:notification.id}]},saveToSentItems:true}),signal:AbortSignal.timeout(15000)
+      body:JSON.stringify({message:{subject:notification.title,body:{contentType:'HTML',content:notification.type==='daily-brief'?notification.briefHtml:notificationHtml(message)},toRecipients:[{emailAddress:{address:email(notification.recipient)}}],internetMessageHeaders:[{name:'x-nufi-notification-id',value:notification.id}]},saveToSentItems:true}),signal:AbortSignal.timeout(15000)
     });
     if(response.status===202)return {state:'accepted',detail:'Accepted by Microsoft 365.'};
     if(response.status>=500)return {state:'unknown',detail:'Microsoft returned an uncertain result. Check the sender’s Sent Items before sending again.'};
@@ -107,6 +107,11 @@ export async function deliverNotification({api,actor,env,event,fetcher=fetch,ret
   if(['welcome','team-access'].includes(sending.fields.type)){
     try{await welcomeRecipient(api,env,sending.fields);}
     catch(error){if(error.status!==409)throw error;result={state:'cancelled',detail:error.message};}
+  }
+  if(sending.fields.type==='daily-brief'){
+    const {briefDirectory}=await import('./daily-briefs.mjs');
+    const directory=await briefDirectory(api,env),f=sending.fields,person=directory.active.find(p=>p.id===f.recipientId);
+    if(!person||person.email!==f.recipient||directory.settings?.fields?.paused||JSON.stringify([...directory.scope(f.recipientId)].sort())!==JSON.stringify([...(f.visibilityKeys||[])].sort()))result={state:'cancelled',detail:'The recipient or reporting setup changed. Prepare a fresh brief.'};
   }
   result ||= await sendExchange(env,{...sending.fields,id},fetcher);
   const fields={...sending.fields,...result};
