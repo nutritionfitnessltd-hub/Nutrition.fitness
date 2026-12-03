@@ -1,3 +1,4 @@
+import {briefsPage} from './daily-briefs.mjs';
 import {connectSocial} from './social-delivery.mjs';
 import {isSocialUpload,socialUploadFailure} from './social-upload-errors.mjs';
 import {videoFeedbackRequest} from './video-feedback.mjs';
@@ -104,6 +105,12 @@ export async function handleStudio(req,res,{params,actor,api,load,env,fetcher=fe
   let data,meta;
   const f=typeof req.body==='string'?Object.fromEntries(new URLSearchParams(req.body)):req.body||{};
   try{
+    if(section==='briefs'){
+      if(!['GET','POST'].includes(req.method))throw new HttpError(405,'Use the morning briefs screen.');
+      res.setHeader('Cache-Control','private, no-store');
+      if(Buffer.byteLength(JSON.stringify(f))>10000)throw new HttpError(413,'Keep the news brief.');
+      return write(res,200,await briefsPage(params,actor,api,env,f,req.method),section,actor,{});
+    }
     if(section==='finance'){
       financeAuthorized(actor,params);
       if(await financeRequest(req,res,{actor,api,params,fetcher}))return;
