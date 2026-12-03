@@ -1,4 +1,5 @@
 import {briefsPage} from './daily-briefs.mjs';
+import {socialCreativeRequest} from './social-creative-ui.mjs';
 import {connectSocial} from './social-delivery.mjs';
 import {isSocialUpload,socialUploadFailure} from './social-upload-errors.mjs';
 import {videoFeedbackRequest} from './video-feedback.mjs';
@@ -177,6 +178,7 @@ export async function handleStudio(req,res,{params,actor,api,load,env,fetcher=fe
     const dataStarted=performance.now();
     [data,meta]=await Promise.all([studioData(api,actor,load),displayEntry(env,'shelves').catch(()=>({}))]);
     res.setHeader('Server-Timing','workspace;dur='+(performance.now()-dataStarted).toFixed(1));
+    if(section==='social-studio'){const body=await socialCreativeRequest(req,res,{params,data,api,env});if(typeof body==='string')return write(res,200,body,section,actor,meta);return;}
     if(section==='video-feedback'){const body=await videoFeedbackRequest(req,res,{params,data,api});if(typeof body==='string')return write(res,200,body,section,actor,meta);return;}
     if(section==='social'){res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; worker-src 'self' blob:; connect-src 'self' https://vercel.com/api/blob https://vercel.com/api/blob/ https://*.private.blob.vercel-storage.com; style-src 'self'; img-src 'self' data: blob:; media-src 'self'; font-src 'self' blob:; frame-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");const body=await socialRequest(req,res,{params,data,api,env});if(typeof body==='string')return write(res,200,body,'social',actor,meta);return;}
     if(req.method==='POST'&&['people-task-create','people-task-edit','role-task-save','role-task-toggle'].includes(f.action)){
@@ -530,7 +532,7 @@ export async function handleStudio(req,res,{params,actor,api,load,env,fetcher=fe
     }else if(req.method==='POST'&&['people-task-create','people-task-edit','role-task-save'].includes(f.action)&&data?.actor.role==='admin'){
       const retainedParams=new URLSearchParams(f.action==='role-task-save'?{roleTask:'studio:role-task:'+f.id}:f.action==='people-task-edit'?{editTask:f.id}:{newTask:'1'});
       body+=peopleTaskModal(data,retainedParams,f);
-    }else if(section==='social'&&data){try{body+=socialPage(params,data,env,f);}catch{body+=button('Return to Social schedule',url('social'));}}else body+=button('Return to the studio',url());
+    }else if(section==='social-studio'&&data){body+=button('Back to Social Content Studio',url('social-studio'));}else if(section==='social'&&data){try{body+=socialPage(params,data,env,f);}catch{body+=button('Return to Social schedule',url('social'));}}else body+=button('Return to the studio',url());
     if(['suppliers','supplier','products','product','product-figures','product-creatives','product-asset'].includes(section))body='<div class="product-space">'+body+'</div>';
     return write(res,error instanceof HttpError?error.status:503,body,section,actor,meta);
   }

@@ -29,7 +29,8 @@
       "maxDuration": 120
     },
     "api/social-sync.js": {
-      "maxDuration": 120
+      "maxDuration": 300,
+      "regions": ["lhr1"]
     },
     "api/social-media.js": {
       "maxDuration": 120
