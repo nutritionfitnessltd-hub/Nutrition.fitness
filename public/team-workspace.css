@@ -1,0 +1,56 @@
+/* White surfaces, quiet borders and one brand accent for the team workspace. */
+.studio{background:#fff;--line:#e2e8ee;--ink:#152b3c;--muted:#607180}
+.studio .workspace,.studio .side,.studio .top,.studio .panel,
+.studio .people-task-modal,.studio .people-task-modal>header,
+.studio .messages-drawer-header,.studio .message-sidebar{background:#fff;border-color:var(--line)}
+.studio .side .brand{border-bottom:1px solid var(--line)}
+.studio .studio-nav-section>a:hover:not([aria-current]),
+.studio .btn:hover,.studio button:hover{background:#f4f7fa}
+.studio a:focus-visible,.studio button:focus-visible,.studio summary:focus-visible{outline-color:#39849b}
+.studio .primary,.studio .primary:hover{background:var(--teal);color:#fff;border-color:var(--teal)}
+.studio .tabs a[aria-current]{background:#f4f7fa;color:var(--ink);border-color:#c7d2dc}
+.studio .dashboard-welcome,.studio .team-space-welcome{background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:14px}
+.studio .team-space-welcome:before{display:none}
+.studio .welcome-copy h1,.studio .team-pulse h2,.studio .team-pulse-latest p{color:var(--ink)}
+.studio .welcome-copy .studio-eyebrow,.studio .team-pulse .studio-eyebrow,
+.studio .welcome-copy>p:not(.welcome-lead),.studio .team-pulse-latest small{color:var(--muted)}
+.studio .welcome-copy .welcome-lead{color:var(--ink)}
+.studio .welcome-copy .btn{background:#fff;border-color:#c7d2dc;color:var(--ink)}
+.studio .welcome-copy .primary{background:var(--teal);border-color:var(--teal);color:#fff}
+.studio .team-pulse{background:#fff;border-color:var(--line)}
+.studio .team-pulse-mark{background:#f4f7fa;color:var(--teal);transform:none}
+.studio .team-pulse-counts a,.studio .dashboard-overview a,
+.studio .project-metric,.studio .dashboard-worker header{background:#fff;border:1px solid var(--line);color:var(--ink)}
+.studio .team-pulse-counts a:hover{box-shadow:0 0 0 1px #a4bac8}
+.studio .team-pulse-counts a:focus-visible{outline-color:#39849b}
+.studio .team-pulse-latest{border-color:var(--line)}
+.studio .dashboard-work>.panel{border:1px solid var(--line)}
+.studio .dashboard-worker header{border-width:0 0 1px}
+.studio .worker-initial,.studio .dashboard-worker:nth-child(n) .worker-initial{background:#f4f7fa;color:var(--teal)}
+.studio .message-hint,.studio .message-empty,.studio .message-compose blockquote,
+.studio .project-report,.studio .studio-chosen-build{background:#f7f9fb;border-color:var(--line)}
+
+/* Full-screen task editing, with a scrolling form and always-visible actions. */
+.studio .people-task-modal{inset:0;margin:0;width:100vw;max-width:none;height:100dvh;max-height:none;border:0;border-radius:0;overflow:hidden;box-shadow:none}
+.studio .people-task-modal[open]{display:flex;flex-direction:column}
+.studio .people-task-modal>header{position:static;flex:none;padding:20px 40px}
+.studio .people-task-modal-body{display:flex;flex:1;min-height:0;overflow:hidden;padding:0}
+.studio .people-task-modal .people-task-form{display:flex;flex-direction:column;flex:1;min-height:0;gap:0;margin:0}
+.studio .people-task-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:20px 28px;flex:1;min-height:0;overflow:auto;padding:28px 40px;overscroll-behavior:contain}
+.studio .people-task-fields>label{min-width:0}
+.studio .people-task-modal input,.studio .people-task-modal select,.studio .people-task-modal textarea{font-weight:400}
+.studio .people-task-fields>label:has(textarea),
+.studio .people-task-fields>label:has([name=status]),
+.studio .people-task-fields>details,.studio .people-task-fields>[data-repeat-options],
+.studio .people-task-notice{grid-column:1/-1}
+.studio .people-task-modal textarea[name=instructions]{min-height:clamp(360px,52dvh,900px);line-height:1.65;font-size:16px;resize:vertical}
+.studio .people-task-form-actions{display:flex;justify-content:flex-end;gap:12px;flex:none;padding:16px 40px;border-top:1px solid var(--line);background:#fff}
+.studio .people-task-form-actions button{min-height:44px}
+@media(max-width:650px){
+ .studio .people-task-modal>header{padding:16px 20px}
+ .studio .people-task-modal h2{font-size:20px}
+ .studio .people-task-fields{grid-template-columns:minmax(0,1fr);padding:20px;gap:18px}
+ .studio .people-task-modal textarea[name=instructions]{min-height:46dvh}
+ .studio .people-task-form-actions{padding:12px 20px max(12px,env(safe-area-inset-bottom))}
+ .studio .people-task-form-actions button{flex:1}
+}
