@@ -12,7 +12,7 @@ Open **Content schedule → Social Content Studio** in the team workspace.
 
 - Text uses the existing `OPENAI_API_KEY`, with `OPENAI_SOCIAL_MODEL`, `OPENAI_STUDIO_MODEL`, or `gpt-5-mini` in that order.
 - Images use the same key and `OPENAI_SOCIAL_IMAGE_MODEL`, default `gpt-image-2.6-flare`. PNG output is square 1024×1024, vertical 864×1536 or landscape 1536×864.
-- Video uses Vercel AI Gateway with deployment OIDC, or an existing `AI_GATEWAY_API_KEY` when configured. `NUFI_SOCIAL_VIDEO_MODEL` defaults to `google/veo-3.1-fast-generate-001`: 4, 6 or 8 seconds, vertical or landscape, optional generated audio. The model requires usable Gateway credit. The studio administrator can check the connection from the studio home screen.
+- Video uses Vercel AI Gateway with deployment OIDC, or an existing `AI_GATEWAY_API_KEY` when configured. `NUFI_SOCIAL_VIDEO_MODEL` defaults to `google/veo-3.1-fast-generate-001`: 4, 6 or 8 seconds, vertical or landscape, optional generated audio. The model requires usable Gateway credit; the form checks the balance before queuing a paid video request. The studio administrator can check the connection from the studio home screen.
 - Videos are short generated clips, not a timeline editor or long-form video assembly tool. Speech, sound, scenes and on-screen text can be described in the brief.
 - Media is stored in the existing private Blob store (`BLOB_READ_WRITE_TOKEN`) and previewed through the authenticated social asset route. Only approved revisions receive short-lived GHL transfer links.
 

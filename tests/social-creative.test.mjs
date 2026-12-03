@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {HttpError} from '../server/platform.mjs';
-import {createCreative,queueCreativeJob,readCreativeBrief,generateCreativePlan,planPost} from '../server/social-creative.mjs';
+import {createCreative,queueCreativeJob as rawQueueCreativeJob,readCreativeBrief,generateCreativePlan,planPost} from '../server/social-creative.mjs';
 import {runCreativeJob,videoBytes,generateSocialImage} from '../server/social-creative-jobs.mjs';
 import {socialCreativePage,socialCreativeRequest} from '../server/social-creative-ui.mjs';
 import {changeSocial} from '../server/social-schedule.mjs';
@@ -11,6 +11,7 @@ import {authorizeStudioRequest} from '../server/library-permissions.mjs';
 import {studioNavigation} from '../server/studio-navigation.mjs';
 import {handleStudio} from '../server/studio.mjs';
 import {createSocialSyncHandler} from '../api/social-sync.js';
+const queueCreativeJob=(f,data,api,env)=>rawQueueCreativeJob(f,data,api,env,{checkVideo:async()=>({balance:'10'})});
 const env={OPENAI_API_KEY:'fixture-secret',BLOB_READ_WRITE_TOKEN:'fixture-blob'},png=Buffer.from('89504e470d0a1a0a','hex'),mp4=Buffer.from('000000186674797069736f6d','hex');
 function fixture(){
  const actor={id:randomUUID(),role:'staff',name:'Sam',access:{library:true,edit:true,ai:true,work:true}},rows=new Map();let revoked=false,failDraft=false;
@@ -121,4 +122,9 @@ test('cron stays private and generation processing is independent of GHL connect
  const denied=response();await handler({method:'GET',headers:{}},denied);assert.equal(denied.statusCode,401);assert.equal(reads,0);
  const origin=response();await handler({method:'GET',headers:{authorization:'Bearer fixture-cron',origin:'https://evil.test'}},origin);assert.equal(origin.statusCode,403);assert.equal(reads,0);
  const allowed=response();await handler({method:'GET',headers:{authorization:'Bearer fixture-cron'}},allowed);assert.equal(allowed.statusCode,200);assert.deepEqual(allowed.body.generation,{results:[]});assert.equal(allowed.body.transfers.status,'needs-attention');assert.equal(reads,1);
+});
+test('video credit preflight rejects zero credit before a paid request is queued',async()=>{
+ const f=fixture(),post=f.post();let checked=0;
+ await assert.rejects(rawQueueCreativeJob({action:'creative-media',postId:post.id,revision:1,requestId:randomUUID(),media:'video',prompt:'Oats'},f.data(),f.api,env,{checkVideo:async()=>{checked++;throw new HttpError(402,'AI videos need AI Gateway credit.');}}),e=>e.status===402);
+ assert.equal(checked,1);assert.equal(f.rows.size,1);
 });

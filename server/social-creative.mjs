@@ -1,4 +1,5 @@
 import {createHash,randomUUID} from 'node:crypto';
+import {createGatewayProvider} from '@ai-sdk/gateway';
 import {HttpError,uuid} from './platform.mjs';
 import {saveRecord} from './studio-store.mjs';
 import {canAccess,canReadContent} from './library-permissions.mjs';
@@ -54,7 +55,12 @@ export async function generateCreativePlan(campaign,source,standards,env,fetcher
  let plan;try{plan=JSON.parse(result.output?.flatMap(o=>o.content||[]).filter(c=>c.type==='output_text').map(c=>c.text).join(''));}catch{throw new HttpError(503,'The plan could not be read.');}
  if(!Array.isArray(plan.posts)||plan.posts.length!==b.count||plan.posts.some(p=>typeof p.caption!=='string'||!p.caption.trim()||typeof p.title!=='string'))throw new HttpError(503,'The plan did not include the requested complete posts.');return plan.posts;
 }
-export async function queueCreativeJob(f,data,api,env){
+export async function checkSocialVideoCredit(env){
+ let credits;try{credits=await createGatewayProvider({...(env.AI_GATEWAY_API_KEY?{apiKey:env.AI_GATEWAY_API_KEY}:{})}).getCredits();}catch{throw new HttpError(503,'The video connection could not be confirmed. Ask an administrator to check AI Gateway access and credit.');}
+ if(!Number.isFinite(Number(credits.balance)))throw new HttpError(503,'The video service did not confirm the available credit.');
+ if(Number(credits.balance)<=0)throw new HttpError(402,'AI videos need AI Gateway credit. Ask an administrator to add credit in Vercel, then generate again.');return credits;
+}
+export async function queueCreativeJob(f,data,api,env,{checkVideo=checkSocialVideoCredit}={}){
  creativeAccess(data.actor,true);const campaign=f.action==='creative-generate'?creativeRecord(data,f.id):null;
  const source=campaign?null:socialRecord(data,f.postId,true);
  if(source&&source.status!=='Draft')throw new HttpError(409,'Save this post as a draft before generating new media.');
@@ -68,6 +74,7 @@ export async function queueCreativeJob(f,data,api,env){
  if(source&&(source.fields.socialPost.files?.length||0)+count>10)throw new HttpError(400,'A post can hold up to ten assets. Remove an old asset first.');
  const prompt=clean(f.prompt||source?.fields.socialPost.creativeBrief,8000);if(kind!=='plan'&&!prompt)throw new HttpError(400,'Describe the media you want to create.');
  const aspect=(kind==='video'?['9:16','16:9']:['9:16','16:9','1:1']).includes(f.aspect)?f.aspect:'9:16',duration=[4,6,8].includes(Number(f.duration))?Number(f.duration):8;
+ if(kind==='video')await checkVideo(env);
  const job={id,kind:'settings',title:kind==='plan'?'Generate '+campaign.title:'Generate '+kind+' for '+source.title,status:'Draft',createdBy:data.actor.id,fields:{socialGeneration:true,ownerId:data.actor.id,sourceId:campaign?.id||source.id,sourceRevision:campaign?.revision||source.revision,kind,state:'queued',createdAt:new Date().toISOString(),count,completedCount:0,brief:campaign?.fields.brief,prompt,aspect,duration,audio:f.audio==='yes',plan:null,postIds:[],files:[]}};
  if(campaign){const reference=campaign.fields.brief.sourceId&&data.byId.get(campaign.fields.brief.sourceId);if(reference&&!canReadContent(data,reference))throw new HttpError(403,'The source material is no longer readable.');job.fields.reference=creativeReference(reference);}
  const saved=await saveRecord(api,data.actor,job,0);return {...job,revision:saved.revision};
