@@ -733,6 +733,25 @@ body.team-profile-open{overflow:hidden}.team-profile-modal{width:min(800px,calc(
 
 .task-overdue{background:#fde9e7;color:#962f35;margin:5px 0}.people-task-modal .primary:disabled{opacity:.6;cursor:wait}
 
+/* Give task briefs room to read and edit without squeezing the task details. */
+.people-task-modal{width:min(1000px,calc(100vw - 32px));max-height:92dvh;overflow:auto}
+.people-task-modal .studio-form{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 24px}
+.people-task-modal .studio-form>label{min-width:0}
+.people-task-modal .studio-form>label:has(textarea),
+.people-task-modal .studio-form>label:has([name=status]),
+.people-task-modal .studio-form>details,
+.people-task-modal .studio-form>[data-repeat-options]{grid-column:1/-1}
+.people-task-modal textarea[name=instructions]{min-height:clamp(260px,34dvh,420px);line-height:1.6;resize:vertical}
+.people-task-modal textarea[name=checklist]{min-height:140px;line-height:1.6;resize:vertical}
+.people-task-modal .studio-form>button{justify-self:start}
+.people-task-modal .studio-form>button.primary{grid-column:2;justify-self:end}
+@media(max-width:650px){
+ .people-task-modal{width:calc(100vw - 20px);max-height:94dvh}
+ .people-task-modal .studio-form{grid-template-columns:minmax(0,1fr);gap:16px}
+ .people-task-modal textarea[name=instructions]{min-height:260px}
+ .people-task-modal .studio-form>button.primary{grid-column:1;justify-self:stretch}
+}
+
 /* Native document transitions keep all page scripts and form guards intact. */
 @view-transition{navigation:auto}
 .studio-navigation-progress{position:fixed;z-index:10000;top:0;inset-inline:0;height:3px;background:#06475e;color:transparent;overflow:hidden}
