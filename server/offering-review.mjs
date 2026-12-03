@@ -7,6 +7,8 @@ import {coursePlan,coursePack,courseApprovalRecord} from './studio-courses.mjs';
 import {hasReadyVideo,offeringKinds} from './review-policy.mjs';
 import {isProductionTracker,productionTracking,productionRowLinks} from './studio-production-tracker.mjs';
 import {esc,url,heading,button,form,hidden,select,badge} from './studio-ui.mjs';
+import {isSocialPost} from './social-schedule.mjs';
+import {isNewsletterContent} from './studio-newsletter-type.mjs';
 const active=r=>r&&r.status!=='Archived'&&!['settings','worker-request','notification','supplier','ebook'].includes(r.kind)&&!r.fields?.previewOnly&&!r.fields?.courseProductionIndex;
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().filter(k=>value[k]!==undefined).map(k=>[k,canonical(value[k])])):value;
 const hash=value=>createHash('sha256').update(JSON.stringify(canonical(value))).digest('hex');
@@ -49,12 +51,21 @@ export function videoReviewRecords(data){
  return [...latest.values()].filter(r=>['Draft','In review'].includes(r.status)&&!blocked.has(r.id)&&canReadContent(data,r)&&canReviewContent(data,r));
 }
 export function reviewQueue(data){
- const videos=videoReviewRecords(data).map(r=>({type:'video',title:r.title,status:'Video ready',context:'Finished video',record:r,recordId:r.id,href:url('item',{id:r.id})}));
- if(data.actor.role!=='admin')return videos;
+ const requester=(id)=>data.people?.find(p=>p.id===id)?.name||'Staff member';
+ const submitted=r=>r.fields?.socialPost?.submittedBy||r.bookReview?.submittedBy||r.reviewFeedback?.findLast(e=>e.decision==='submit')?.authorId;
+ const submittedAt=r=>r.fields?.socialPost?.submittedAt||r.bookReview?.submittedAt||r.reviewFeedback?.findLast(e=>e.decision==='submit')?.at||r.updatedAt||'';
+ const priority=(row,id,date)=>({...row,staffRequest:Boolean(id&&id!==data.actor.id&&!String(id).startsWith('worker:')),requestedAt:date||'',requester:id?requester(id):''});
+ const submissions=data.items.filter(r=>r.status==='In review'&&!r.sourceOnly&&canReviewContent(data,r)&&(isSocialPost(r)||r.kind==='ebook'||isNewsletterContent(r))).map(r=>priority({type:isSocialPost(r)?'social':'content',title:r.title,status:'Awaiting approval',context:isSocialPost(r)?'Social assets & post':r.kind==='ebook'?'Book review':'Newsletter review',record:r,recordId:r.id,href:url(isSocialPost(r)?'social':'review-preview',{id:r.id})},submitted(r)||r.createdBy,submittedAt(r)));
+ const submittedIds=new Set(submissions.map(r=>r.recordId));
+ const videos=videoReviewRecords(data).filter(r=>!submittedIds.has(r.id)).map(r=>priority({type:'video',title:r.title,status:'Video ready',context:'Finished video',record:r,recordId:r.id,href:url('item',{id:r.id})},submitted(r),submittedAt(r)));
+ const taskRequests=(data.tasks||[]).filter(t=>t.status==='Ready for review'&&(data.actor.role==='admin'||canAccess(data.actor,'work')&&t.created_by===data.actor.id)).map(t=>priority({type:'task',title:t.title,status:'Ready for review',context:'Staff task · '+(t.record_title||'Assigned work'),href:url('task',{task:t.id})},t.staff_id,t.updated_at||t.created_at));
+ const projectRequests=(data.projects||[]).filter(p=>p.status!=='Archived').flatMap(p=>(p.entries||[]).filter(e=>!e.deleted&&!e.deletedAt&&e.status==='Ready for review'&&(data.actor.role==='admin'||canAccess(data.actor,'work')&&p.creator_id===data.actor.id)).map(e=>priority({type:'task',title:e.title,status:'Ready for review',context:'Staff task · '+p.name,href:url('task',{project:p.id,entry:e.id})},e.assignee||p.creator_id,e.updatedAt||'')));
+ const ordered=rows=>rows.sort((a,b)=>Number(b.staffRequest)-Number(a.staffRequest)||(a.staffRequest&&b.staffRequest?(a.requestedAt||'9999').localeCompare(b.requestedAt||'9999'):0));
+ if(data.actor.role!=='admin')return ordered([...submissions,...taskRequests,...projectRequests,...videos]);
  const offerings=[];for(const doc of documents(data)){if(!['requested','approved'].includes(doc.fields.state))continue;try{const m=offeringManifest(data,doc.fields.offeringKey);if(doc.fields.state==='approved'&&doc.fields.fingerprint===m.fingerprint&&!m.unapprovedVideos.length&&!m.checks.length)continue;offerings.push({type:'offering',title:m.title,status:doc.fields.state==='approved'?'Changed since sign-off':'Ready for website review',context:'Whole offering · '+m.records.length+' linked items',href:url('offering-review',{offering:m.key})});}catch{}}
- return [...videos,...offerings];
+ return ordered([...submissions,...taskRequests,...projectRequests,...videos,...offerings.map(row=>{const doc=documents(data).find(d=>url('offering-review',{offering:d.fields.offeringKey})===row.href);return priority(row,doc?.fields.requestedBy,doc?.fields.requestedAt);})]);
 }
-export function reviewRowsHtml(rows,data){return rows.length?'<ul class="studio-list offering-review-list">'+rows.map(row=>'<li><div><strong>'+esc(row.title)+'</strong><small>'+esc(row.context)+'</small></div><div class="studio-actions">'+badge(row.status)+(row.type==='video'?productionRowLinks({record:row.record,status:'Awaiting review'},data).replace('>Open video</a>','>Open video &amp; approve</a>'):button('Review whole offering',row.href))+'</div></li>').join('')+'</ul>':'<p class="studio-empty">No finished videos or website offerings are waiting for approval.</p>';}
+export function reviewRowsHtml(rows,data){return rows.length?'<ul class="studio-list offering-review-list">'+rows.map(row=>'<li'+(row.staffRequest?' class="staff-review-priority"':'')+'><div>'+(row.staffRequest?'<span class="studio-status">Priority · staff request</span>':'')+'<strong>'+esc(row.title)+'</strong><small>'+esc(row.context)+(row.requester?' · '+esc(row.requester):'')+'</small></div><div class="studio-actions">'+badge(row.status)+(row.type==='video'?productionRowLinks({record:row.record,status:'Awaiting review'},data).replace('>Open video</a>','>Open video &amp; approve</a>'):button(row.type==='social'?'Review social assets':row.type==='content'?'Review content':row.type==='task'?'Review staff task':'Review whole offering',row.href))+'</div></li>').join('')+'</ul>':'<p class="studio-empty">No staff requests, submitted content, finished videos or website offerings are waiting for approval.</p>';}
 export function offeringReviewPage(params,data){
  const key=params.get('offering');if(!key)return heading('Website offering review','One final sign-off covers the complete offering, including its linked content and assets.')+form('offering-open',select('offering','Offering',{'':'Choose an offering',...Object.fromEntries(offeringChoices(data).map(r=>[r.key,r.label]))},''),{section:'offering-review'},'Open offering');
  const m=offeringManifest(data,key),doc=saved(data,key),valid=approvedOffering(data,key),selected=new Set(m.extraIds);

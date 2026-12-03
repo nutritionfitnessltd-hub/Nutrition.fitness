@@ -326,7 +326,7 @@ export function newItem(params,data,values={}){
 export function reviewPage(params,data){
  if(params.get('kind')==='ebook')return heading('Book reviews','Review individual books and return feedback to their creators.')+bookReviewList(data);
  const rows=reviewQueue(data);
- return heading('Videos & website approvals','Approve finished videos during production. Give one final website sign-off for the whole offering.',button('Prepare website offering',url('offering-review'))+button('Book reviews',url('review',{kind:'ebook'})))+pages(params,rows,rs=>reviewRowsHtml(rs,data))+'<script type="module" src="/studio-review.js"></script>';
+ return heading('Approval queue','Staff requests appear first. Review submitted social assets, content and tasks, then finished videos and website offerings.',button('Prepare website offering',url('offering-review'))+button('Book reviews',url('review',{kind:'ebook'})))+pages(params,rows,rs=>reviewRowsHtml(rs,data))+'<script type="module" src="/studio-review.js"></script>';
 }
 export function calendar(data){
   const events=data.projects.flatMap(p=>[
