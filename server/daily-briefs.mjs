@@ -4,6 +4,7 @@ import {allRows,saveRecord} from './studio-store.mjs';
 import {deliverNotification,exchangeConfigured} from './studio-notifications.mjs';
 import {teamProfiles} from './team-profiles.mjs';
 import {organisation} from './team-organisation.mjs';
+import {contentWorker} from './studio-worker-content.mjs';
 import {esc,url,heading,button,form,hidden,textarea} from './studio-ui.mjs';
 
 export const briefSettingsId='studio:daily-brief-settings';
@@ -51,7 +52,8 @@ export function briefTasks(assignments,projects,items=[]){
   tasks.push({key:'project:'+p.id+':'+e.id,owner,title:e.title,status:e.status||'To do',due:e.due||e.due_date||'',updated:e.updatedAt||e.completedAt||'',values:{project:p.id,entry:e.id},section:'task'});
  }
  // AI support work is included in its manager's summary; AI workers receive no emails.
- for(const r of items){const worker=r.fields?.workerId;if(!worker||!['article','recipe','course','lesson','ebook','communication','asset','mealplan'].includes(r.kind)||inactive(r.status))continue;
+ const byId=new Map(items.map(r=>[r.id,r]));
+ for(const r of items){const worker=contentWorker(r,byId);if(!worker||!['article','recipe','course','lesson','ebook','communication','asset','mealplan'].includes(r.kind)||inactive(r.status))continue;
   tasks.push({key:'content:'+r.id,owner:'worker:'+worker,title:r.title,status:r.status,due:r.fields?.dueDate||'',updated:r.updatedAt||'',section:'item',values:{id:r.id}});
  }
  return tasks;
