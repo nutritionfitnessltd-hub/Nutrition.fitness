@@ -1,11 +1,10 @@
 import {randomUUID} from 'node:crypto';
-import {createGatewayProvider} from '@ai-sdk/gateway';
 import {HttpError} from './platform.mjs';
 import {esc,url,heading,button,form,hidden,input,textarea,select,list} from './studio-ui.mjs';
 import {canAccess,canReadContent} from './library-permissions.mjs';
 import {channels,formats,isSocialPost,socialRecord} from './social-schedule.mjs';
 import {socialFiles} from './social-files.mjs';
-import {creativeAccess,isCreative,isGeneration,ownsCreative,createCreative,saveCreative,queueCreativeJob} from './social-creative.mjs';
+import {creativeAccess,isCreative,isGeneration,ownsCreative,createCreative,saveCreative,queueCreativeJob,nativeVideoUnavailable} from './social-creative.mjs';
 import {saveRecord} from './studio-store.mjs';
 const route='social-studio',go=id=>url(route,id?{id}:{}),version=r=>hidden('id',r.id)+hidden('revision',r.revision);
 const labels={queued:'Queued',running:'Generating',waiting:'Rendering video',materialize:'Saving drafts',completed:'Ready to edit',failed:'Needs attention',unknown:'Check generation'};
@@ -24,22 +23,22 @@ function jobCard(r){return '<div class="creative-job"><div><strong>'+esc(r.title
 function generationPage(job,data){
  const f=job.fields,busy=['queued','running','waiting','materialize'].includes(f.state),posts=(f.postIds||[]).map(id=>data.byId.get(id)).filter(Boolean);
  return heading(job.title,'Every generated output stays a draft.',button('Back to studio',go()))+
- panel('Generation progress','<div '+(busy?'data-creative-progress':'')+'>'+status(job)+'<p role="status">'+esc(f.detail||(busy?'You can leave this page. Generation continues in the background. This page checks progress automatically.':'Your results are saved below.'))+'</p>'+(f.kind==='image'?'<p>'+Number(f.completedCount||0)+' of '+Number(f.count)+' images saved.</p>':'')+'</div>')+
+ panel('Generation progress','<div '+(busy?'data-creative-progress':'')+'>'+status(job)+'<p role="status">'+esc(f.kind==='video'?nativeVideoUnavailable:f.detail||(busy?'You can leave this page. Generation continues in the background. This page checks progress automatically.':'Your results are saved below.'))+'</p>'+(f.kind==='image'?'<p>'+Number(f.completedCount||0)+' of '+Number(f.count)+' images saved.</p>':'')+'</div>')+
  (f.kind==='plan'?panel('Campaign posts',list(posts,p=>'<div><strong>'+esc(p.title)+'</strong><small>'+esc(p.status)+'</small></div>'+button('Edit and review',url('social',{id:p.id})),'Posts will appear here when generation finishes.')):panel('Your post',button('Open post and media',url('social',{id:f.sourceId}),true)))+
   (f.state==='completed'?'<p class="meta">Review the copy and media, choose the planned time, then submit each post to the approval queue.</p>':'')+
-  (f.state==='failed'&&(f.plan||f.pendingFile||f.operation)?form('creative-resume',version(job),{section:route,id:job.id},'Resume saved generation'):'')+
+  (f.kind!=='video'&&f.state==='failed'&&(f.plan||f.pendingFile||f.operation)?form('creative-resume',version(job),{section:route,id:job.id},'Resume saved generation'):'')+
  '';
 }
 function mediaPage(post,data){
  const s=post.fields.socialPost,jobs=data.items.filter(r=>isGeneration(r)&&r.fields.sourceId===post.id&&ownsCreative(data.actor,r)).sort((a,b)=>(b.fields.createdAt||'').localeCompare(a.fields.createdAt||'')),running=jobs.some(r=>['queued','running','waiting','materialize'].includes(r.fields.state));
  const fields=version(post)+hidden('postId',post.id)+hidden('requestId',randomUUID());
  const prompt=textarea('prompt','Describe the visual or video',[s.creativeBrief,s.videoScript?'Video script: '+s.videoScript:''].filter(Boolean).join('\n\n'),6).replace('<textarea ','<textarea required maxlength="8000" ');
- const settings='<div class="creative-grid">'+select('aspect','Shape',{'9:16':'Vertical · Reels / TikTok','16:9':'Landscape','1:1':'Square (images only)'},'9:16')+select('media','Create',{image:'AI images / carousel',video:'AI video'},['Reel','Video','Story'].includes(s.format)?'video':'image')+input('images','Images / slides',s.format==='Carousel'?Math.max(2,s.slideText?.length||5):1,'number','min="1" max="10"')+select('duration','Video length',{'4':'4 seconds','6':'6 seconds','8':'8 seconds'},'8')+select('audio','Video audio',{yes:'Generate audio',no:'Silent clip'},'yes')+'</div>';
+ const settings=hidden('media','image')+'<div class="creative-grid">'+select('aspect','Image shape',{'9:16':'Vertical','16:9':'Landscape','1:1':'Square'},'9:16')+input('images','Images / slides',s.format==='Carousel'?Math.max(2,s.slideText?.length||5):1,'number','min="1" max="10"')+'</div>';
  return heading('Create media',post.title,button('Back to post',url('social',{id:post.id})))+
- panel('AI images & video','<p>Generate ready-to-review visuals for this post. Video uses Veo via the connected AI Gateway. An AI request uses your service credit. Videos are short clips; describe any speech, sound and on-screen text in the brief.</p><p>Save your post first. Wait for generation to finish before editing or submitting it. Generated files stay private until approval.</p>'+
+ panel('OpenAI images & video planning','<p>Generate images, carousel slides and video scripts using your configured OpenAI account. '+esc(nativeVideoUnavailable)+'</p><p>Save your post first. Wait for generation to finish before editing or submitting it. Generated files stay private until approval.</p>'+
  (s.videoScript?'<details><summary>Video script</summary><pre class="source-text">'+esc(s.videoScript)+'</pre></details>':'')+
  (s.slideText?.length?'<details><summary>Carousel slide copy</summary><ol>'+s.slideText.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol></details>':'')+
- (running?'<p>A generation is running. Open its progress below.</p>':post.status!=='Draft'?'<p>Save the post as a draft before generating media.</p>':canAccess(data.actor,'ai')?form('creative-media',fields+prompt+settings,{section:route,id:post.id},'Generate media'):'<p>Ask your administrator to enable AI drafting for your account.</p>'))+
+ (running?'<p>A generation is running. Open its progress below.</p>':post.status!=='Draft'?'<p>Save the post as a draft before generating media.</p>':canAccess(data.actor,'ai')?form('creative-media',fields+prompt+settings,{section:route,id:post.id},'Generate images'):'<p>Ask your administrator to enable AI drafting for your account.</p>'))+
  panel('Current media',socialFiles(post)||'<p>No media yet.</p>')+panel('Generation history',jobs.map(jobCard).join('')||'<p>No generations yet.</p>');
 }
 export function socialCreativePage(params,data){
@@ -56,24 +55,25 @@ export function socialCreativePage(params,data){
  }
  const work=data.items.filter(r=>isCreative(r)&&ownsCreative(data.actor,r)).sort((a,b)=>(b.fields.createdAt||'').localeCompare(a.fields.createdAt||''));
  const jobs=data.items.filter(r=>isGeneration(r)&&ownsCreative(data.actor,r)&&['queued','running','waiting','materialize'].includes(r.fields.state));
- return '<div class="creative-studio">'+heading('Social Content Studio','From an idea to posts, campaigns, images and AI videos.',button('Content schedule',url('social')))+
+ return '<div class="creative-studio">'+heading('Social Content Studio','Create posts, campaigns, images and video scripts using your OpenAI account.',button('Content schedule',url('social')))+
   '<div class="creative-intro"><span>1. Brief</span><span>2. Generate & edit</span><span>3. Approve</span><span>4. Schedule in GHL</span></div>'+
   (jobs.length?panel('In progress',jobs.map(jobCard).join('')):'')+panel('Create what you need',briefForm(data))+
   panel('Your workspaces',list(work,r=>'<div><strong>'+esc(r.title)+'</strong><small>'+esc(r.fields.brief.mode==='campaign'?'Campaign':'Individual post')+' · '+Number(r.fields.postIds?.length||0)+' drafts</small></div>'+button('Open workspace',go(r.id)),'Your saved workspaces will appear here.'))+
-  (data.actor.role==='admin'?panel('AI video connection','<p>'+esc(data.byId.get('studio:social-ai-connection')?.fields.detail||'Check the live video connection and available service credit.')+'</p>'+form('creative-check-connection','',{section:route},'Check video connection')):'')+'</div>';
+  (data.actor.role==='admin'?panel('Your OpenAI account','<p>Text, images and scripts use the OpenAI API key already configured for nutrition.fitness. '+esc(nativeVideoUnavailable)+'</p>'+(data.byId.get('studio:social-ai-connection')?.fields.provider==='openai'?'<p role="status">'+esc(data.byId.get('studio:social-ai-connection').fields.detail)+'</p>':'')+form('creative-check-connection','',{section:route},'Check OpenAI configuration')):'')+'</div>';
 }
 export async function socialCreativeRequest(req,res,{params,data,api,env}){
  const submitted=typeof req.body==='string'?Object.fromEntries(new URLSearchParams(req.body)):req.body||{};
  creativeAccess(data.actor);if(req.method==='GET')return '<link rel="stylesheet" href="/social-creative.css"><link rel="stylesheet" href="/social-schedule.css">'+socialCreativePage(params,data)+'<script src="/social-creative.js" type="module"></script>';if(req.method!=='POST')throw new HttpError(405,'Use the studio forms.');
  if(submitted.action==='creative-check-connection'){
   if(data.actor.role!=='admin')throw new HttpError(403,'Administrator access is required to check the AI connection.');
-  let detail,ready=false;try{const credits=await createGatewayProvider({...(env.AI_GATEWAY_API_KEY?{apiKey:env.AI_GATEWAY_API_KEY}:{})}).getCredits();ready=Number(credits.balance)>0;detail=ready?'Video connection ready. Available AI Gateway credit: $'+Number(credits.balance).toFixed(2)+'.':'The video connection is authenticated but needs AI Gateway credit before generating clips.';}catch{detail='The video connection could not be confirmed. Check AI Gateway access and credit in Vercel.';}
-  const id='studio:social-ai-connection',old=data.byId.get(id);await saveRecord(api,data.actor,{id,kind:'settings',title:'Social AI connection',status:'Draft',createdBy:data.actor.id,fields:{detail,ready,checkedAt:new Date().toISOString()}},old?.revision||0);
+  const ready=!!env.OPENAI_API_KEY,detail=ready?'Your OpenAI API key is configured for text, images and scripts.':'The configured OpenAI API key is unavailable.';
+  const id='studio:social-ai-connection',old=data.byId.get(id);await saveRecord(api,data.actor,{id,kind:'settings',title:'Social AI connection',status:'Draft',createdBy:data.actor.id,fields:{provider:'openai',detail,ready,nativeVideoAvailable:false,checkedAt:new Date().toISOString()}},old?.revision||0);
   res.statusCode=303;res.setHeader('Location',go().replaceAll('&amp;','&'));res.end();return;
  }
  if(submitted.action==='creative-resume'){
   creativeAccess(data.actor,true);const r=data.byId.get(submitted.id),f=r?.fields;
   if(!isGeneration(r)||!ownsCreative(data.actor,r))throw new HttpError(404,'This generation is unavailable.');
+  if(f.kind==='video')throw new HttpError(503,nativeVideoUnavailable);
   if(Number(submitted.revision)!==r.revision||f.state!=='failed'||!f.plan&&!f.pendingFile&&!f.operation)throw new HttpError(409,'This generation cannot safely resume.');
   const next=structuredClone(r);delete next.revision;delete next.updatedAt;next.fields={...f,state:f.plan||f.pendingFile?'materialize':'waiting',detail:'',leaseUntil:null};await saveRecord(api,data.actor,next,r.revision);
   res.statusCode=303;res.setHeader('Location',go(r.id).replaceAll('&amp;','&'));res.end();return;

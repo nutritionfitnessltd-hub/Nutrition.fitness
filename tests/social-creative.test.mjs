@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {HttpError} from '../server/platform.mjs';
-import {createCreative,queueCreativeJob as rawQueueCreativeJob,readCreativeBrief,generateCreativePlan,planPost} from '../server/social-creative.mjs';
-import {runCreativeJob,videoBytes,generateSocialImage} from '../server/social-creative-jobs.mjs';
+import {createCreative,queueCreativeJob,readCreativeBrief,generateCreativePlan,planPost} from '../server/social-creative.mjs';
+import {runCreativeJob,generateSocialImage} from '../server/social-creative-jobs.mjs';
 import {socialCreativePage,socialCreativeRequest} from '../server/social-creative-ui.mjs';
 import {changeSocial} from '../server/social-schedule.mjs';
 import {socialPostPayload,queueSocialDelivery} from '../server/social-delivery.mjs';
@@ -11,8 +10,7 @@ import {authorizeStudioRequest} from '../server/library-permissions.mjs';
 import {studioNavigation} from '../server/studio-navigation.mjs';
 import {handleStudio} from '../server/studio.mjs';
 import {createSocialSyncHandler} from '../api/social-sync.js';
-const queueCreativeJob=(f,data,api,env)=>rawQueueCreativeJob(f,data,api,env,{checkVideo:async()=>({balance:'10'})});
-const env={OPENAI_API_KEY:'fixture-secret',BLOB_READ_WRITE_TOKEN:'fixture-blob'},png=Buffer.from('89504e470d0a1a0a','hex'),mp4=Buffer.from('000000186674797069736f6d','hex');
+const env={OPENAI_API_KEY:'fixture-secret',BLOB_READ_WRITE_TOKEN:'fixture-blob'},png=Buffer.from('89504e470d0a1a0a','hex');
 function fixture(){
  const actor={id:randomUUID(),role:'staff',name:'Sam',access:{library:true,edit:true,ai:true,work:true}},rows=new Map();let revoked=false,failDraft=false;
  const api=async(path,o={})=>{
@@ -54,20 +52,18 @@ test('saved plans recover partial writes without another paid generation',async(
  const saved=f.rows.get(job.id);saved.payload.fields.state='materialize';f.failDraft(false);
  const result=await runCreativeJob({job:f.current(job.id),api:f.api,env,planGenerator:async()=>{throw Error('must not regenerate');}});assert.equal(result.state,'completed');assert.equal(calls,1);
 });
-test('video starts once, persists its operation, polls and attaches a private MP4 draft',async()=>{
- const f=fixture(),post=f.post(),job=await queueCreativeJob({action:'creative-media',postId:post.id,revision:1,requestId:randomUUID(),media:'video',prompt:'Oats being poured',duration:'8',aspect:'9:16',audio:'yes'},f.data(),f.api,env);let starts=0,polls=0,stored;
- const deps={api:f.api,env,videoStart:async args=>{starts++;assert.equal(args.duration,8);assert.equal(args.generateAudio,true);assert.equal(args.maxRetries,0);return {operation:{id:'provider-job'}};},videoStatus:async()=>{polls++;return polls===1?{status:'pending'}:{status:'completed',videos:[{type:'binary',mediaType:'video/mp4',data:mp4}]};},store:async(path,bytes,options)=>{stored={path,bytes,options};}};
- assert.equal((await runCreativeJob({job,...deps})).state,'waiting');assert.deepEqual(f.current(job.id).fields.operation,{id:'provider-job'});
- assert.equal((await runCreativeJob({job:f.current(job.id),...deps})).state,'waiting');assert.equal((await runCreativeJob({job:f.current(job.id),...deps})).state,'completed');assert.equal(starts,1);
- assert.equal(stored.options.access,'private');assert.ok(stored.path.endsWith('.mp4'));assert.deepEqual(stored.bytes,mp4);const updated=f.current(post.id);assert.equal(updated.status,'Draft');assert.equal(updated.fields.socialPost.files[0].type,'video/mp4');assert.equal(updated.revision,2);
- const html=socialCreativePage(new URLSearchParams({id:job.id}),f.data());assert.ok(!html.includes('provider-job'));assert.ok(!html.includes('fixture-secret'));
+test('OpenAI-only studio rejects native video requests before queuing any paid work',async()=>{
+ const f=fixture(),post=f.post();
+ await assert.rejects(queueCreativeJob({action:'creative-media',postId:post.id,revision:1,requestId:randomUUID(),media:'video',prompt:'Oats'},f.data(),f.api,{...env,AI_GATEWAY_API_KEY:'must-not-use'}),e=>e.status===503&&e.message.includes('OpenAI'));
+ assert.equal(f.rows.size,1);assert.equal(f.current(post.id).fields.socialPost.files.length,0);
+ const html=socialCreativePage(new URLSearchParams({id:post.id}),f.data());assert.ok(!html.includes('value="video"'));assert.ok(!html.includes('Veo'));assert.ok(!html.includes('Gateway'));assert.ok(html.includes('video scripts'));
 });
 test('revoked AI access, stale drafts and uncertain starts never repeat paid work',async()=>{
  for(const mode of ['revoked','stale','uncertain']){
-  const f=fixture(),post=f.post(),job=await queueCreativeJob({action:'creative-media',postId:post.id,revision:1,requestId:randomUUID(),media:'video',prompt:'Oats'},f.data(),f.api,env);let starts=0;
+  const f=fixture(),post=f.post(),job=await queueCreativeJob({action:'creative-media',postId:post.id,revision:1,requestId:randomUUID(),media:'image',prompt:'Oats'},f.data(),f.api,env);let starts=0;
   if(mode==='revoked')f.revoke();if(mode==='stale')f.rows.get(post.id).revision=2;
-  await runCreativeJob({job,api:f.api,env,videoStart:async()=>{starts++;throw Error('Network failed after send');}});
-  const saved=f.current(job.id);assert.equal(saved.fields.state,mode==='uncertain'?'unknown':'failed');await runCreativeJob({job:saved,api:f.api,env,videoStart:async()=>{starts++;}});assert.equal(starts,mode==='uncertain'?1:0);
+  await runCreativeJob({job,api:f.api,env,imageGenerator:async()=>{starts++;throw Error('Network failed after send');}});
+  const saved=f.current(job.id);assert.equal(saved.fields.state,mode==='uncertain'?'unknown':'failed');await runCreativeJob({job:saved,api:f.api,env,imageGenerator:async()=>{starts++;}});assert.equal(starts,mode==='uncertain'?1:0);
  }
 });
 test('active leases block parallel execution and expired uncertain jobs require a user decision',async()=>{
@@ -81,13 +77,14 @@ test('carousel generation attaches each image once and blocks approval while wor
  const submitted=await changeSocial({action:'social-submit',id:post.id,revision:updated.revision},f.data(),f.api);assert.equal(submitted.status,'In review');
  const reviewer={...f.data(),actor:{id:randomUUID(),role:'staff',name:'Reviewer',access:{library:true,work:true,review_marketing:true}}};reviewer.byId.set(post.id,submitted);const approved=await changeSocial({action:'social-decision',id:post.id,revision:submitted.revision,decision:'approve'},reviewer,f.api);assert.equal(approved.approval.revision,approved.revision);
 });
-test('provider failure terminates video jobs and download checks reject unsafe hosts and invalid files',async()=>{
- const f=fixture(),post=f.post(),job=await queueCreativeJob({action:'creative-media',postId:post.id,revision:1,requestId:randomUUID(),media:'video',prompt:'Oats'},f.data(),f.api,env);
- await runCreativeJob({job,api:f.api,env,videoStart:async()=>({operation:'id'})});assert.equal((await runCreativeJob({job:f.current(job.id),api:f.api,env,videoStatus:async()=>({status:'error'})})).state,'failed');
- for(const address of ['http://storage.googleapis.com/clip','https://127.0.0.1/clip','https://storage.googleapis.com.evil.test/clip','https://user:pass@storage.googleapis.com/clip'])await assert.rejects(videoBytes({type:'url',url:address,mediaType:'video/mp4'},()=>{throw Error('must not fetch');}),e=>e.status===503);
- await assert.rejects(videoBytes({type:'base64',data:'bm90IGEgdmlkZW8=',mediaType:'video/mp4'}),e=>e.status===503);
- await assert.rejects(videoBytes({type:'url',url:'https://storage.googleapis.com/clip',mediaType:'video/mp4'},async()=>new Response('',{status:302,headers:{location:'https://localhost/secret'}})),e=>e.status===503);
- assert.deepEqual(await videoBytes({type:'url',url:'https://storage.googleapis.com/clip',mediaType:'video/mp4'},async()=>new Response(mp4,{headers:{'content-type':'video/mp4'}})),mp4);
+test('legacy video jobs cannot start, poll or bill another provider',async()=>{
+ for(const state of ['queued','waiting']){
+  const f=fixture(),post=f.post(),job=await queueCreativeJob({action:'creative-media',postId:post.id,revision:1,requestId:randomUUID(),media:'image',prompt:'Oats'},f.data(),f.api,env);
+  const row=f.rows.get(job.id);row.payload.fields.kind='video';row.payload.fields.state=state;if(state==='waiting')row.payload.fields.operation={id:'legacy-provider-operation'};let calls=0;
+  const count=async()=>{calls++;throw Error('Must not call another provider');};
+  const result=await runCreativeJob({job:f.current(job.id),api:f.api,env,videoStart:count,videoStatus:count,fetcher:count,store:count,imageGenerator:count});
+  assert.equal(result.state,'failed');assert.equal(calls,0);assert.ok(f.current(job.id).fields.detail.includes('OpenAI'));assert.equal(f.current(post.id).fields.socialPost.files.length,0);
+ }
 });
 test('image requests use configured credentials server-side, return PNG and reject bad output',async()=>{
  const f=fixture(),post=f.post(),job={fields:{prompt:'Oats',count:1,aspect:'1:1'}};
@@ -101,7 +98,7 @@ test('structured generation checks completion and count and never treats referen
  await assert.rejects(generateCreativePlan(campaign,null,'',env,async()=>Response.json({status:'completed',output:[{content:[{type:'output_text',text:'{"posts":[]}'}]}]})),e=>e.status===503);
 });
 test('studio navigation, escaped workspace and POST redirects keep new features reachable',async()=>{
- const f=fixture();assert.ok(studioNavigation('social-studio',f.actor).html.includes('Social Content Studio'));const html=socialCreativePage(new URLSearchParams(),f.data());assert.ok(html.includes('Full campaign'));assert.ok(html.includes('AI videos'));assert.ok(!html.includes('fixture-secret'));
+ const f=fixture();assert.ok(studioNavigation('social-studio',f.actor).html.includes('Social Content Studio'));const html=socialCreativePage(new URLSearchParams(),f.data());assert.ok(html.includes('Full campaign'));assert.ok(html.includes('OpenAI account'));assert.ok(!html.includes('fixture-secret'));
  f.brief.title='<script>alert(1)</script>';const c=await f.campaign();const page=socialCreativePage(new URLSearchParams({id:c.id}),f.data());assert.ok(!page.includes('<script>alert(1)</script>'));assert.ok(page.includes('&lt;script&gt;'));
  const headers={},res={setHeader:(k,v)=>headers[k]=v,end:()=>{}};await socialCreativeRequest({method:'POST',body:new URLSearchParams({...f.brief,requestId:randomUUID()}).toString()},res,{params:new URLSearchParams(),data:f.data(),api:f.api,env});assert.equal(res.statusCode,303);assert.ok(headers.Location.includes('studio=social-studio'));
 });
@@ -123,8 +120,8 @@ test('cron stays private and generation processing is independent of GHL connect
  const origin=response();await handler({method:'GET',headers:{authorization:'Bearer fixture-cron',origin:'https://evil.test'}},origin);assert.equal(origin.statusCode,403);assert.equal(reads,0);
  const allowed=response();await handler({method:'GET',headers:{authorization:'Bearer fixture-cron'}},allowed);assert.equal(allowed.statusCode,200);assert.deepEqual(allowed.body.generation,{results:[]});assert.equal(allowed.body.transfers.status,'needs-attention');assert.equal(reads,1);
 });
-test('video credit preflight rejects zero credit before a paid request is queued',async()=>{
- const f=fixture(),post=f.post();let checked=0;
- await assert.rejects(rawQueueCreativeJob({action:'creative-media',postId:post.id,revision:1,requestId:randomUUID(),media:'video',prompt:'Oats'},f.data(),f.api,env,{checkVideo:async()=>{checked++;throw new HttpError(402,'AI videos need AI Gateway credit.');}}),e=>e.status===402);
- assert.equal(checked,1);assert.equal(f.rows.size,1);
+test('connection checks confirm the existing OpenAI configuration without a Gateway request',async()=>{
+ const f=fixture(),data={...f.data(),actor:{id:f.actor.id,role:'admin'}},res={setHeader:()=>{},end:()=>{}};
+ await socialCreativeRequest({method:'POST',body:{action:'creative-check-connection'}},res,{params:new URLSearchParams(),data,api:f.api,env});
+ assert.equal(res.statusCode,303);const status=f.current('studio:social-ai-connection');assert.equal(status.fields.provider,'openai');assert.equal(status.fields.ready,true);assert.equal(status.fields.nativeVideoAvailable,false);assert.ok(!JSON.stringify(status).includes('fixture-secret'));
 });
