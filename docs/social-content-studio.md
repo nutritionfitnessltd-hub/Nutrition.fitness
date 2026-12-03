@@ -4,7 +4,7 @@ Open **Content schedule → Social Content Studio** in the team workspace.
 
 1. Create an individual-post or campaign workspace. Describe the audience, goal, offer, tone and call to action. Optionally choose existing readable content and a planned date range.
 2. Generate editable drafts (1–30 per campaign). Each includes a caption, hook, hashtags, visual brief, video script and carousel slide copy where relevant.
-3. Open each post to edit the copy, or **Create AI media** to generate images, carousel slides or an AI video. Existing file uploads still work.
+3. Open each post to edit the copy, or **Create AI media** to generate images, carousel slides and read generated video scripts. Upload finished videos through the post editor.
 4. Choose the planned date and time and submit the finished post to the approval queue.
 5. An authorised reviewer approves the exact current revision, then saves a GHL draft or schedules it in GHL. Edits and replacement assets invalidate approval.
 
@@ -12,17 +12,18 @@ Open **Content schedule → Social Content Studio** in the team workspace.
 
 - Text uses the existing `OPENAI_API_KEY`, with `OPENAI_SOCIAL_MODEL`, `OPENAI_STUDIO_MODEL`, or `gpt-5-mini` in that order.
 - Images use the same key and `OPENAI_SOCIAL_IMAGE_MODEL`, default `gpt-image-2.6-flare`. PNG output is square 1024×1024, vertical 864×1536 or landscape 1536×864.
-- Video uses Vercel AI Gateway with deployment OIDC, or an existing `AI_GATEWAY_API_KEY` when configured. `NUFI_SOCIAL_VIDEO_MODEL` defaults to `google/veo-3.1-fast-generate-001`: 4, 6 or 8 seconds, vertical or landscape, optional generated audio. The model requires usable Gateway credit; the form checks the balance before queuing a paid video request. The studio administrator can check the connection from the studio home screen.
-- Videos are short generated clips, not a timeline editor or long-form video assembly tool. Speech, sound, scenes and on-screen text can be described in the brief.
+- All AI generation uses the configured OpenAI account directly. No AI Gateway, Veo or other provider is called, and the studio does not request Gateway credit.
+- OpenAI retired the Sora models and Videos API on 24 September 2026 with no direct replacement. Native moving-footage generation is unavailable. The studio still generates video scripts and accepts finished video uploads for approval and GHL scheduling.
+- Building narrated MP4s from OpenAI images, scripts and speech would be a separate composition workflow. It has not been substituted for native video generation.
 - Media is stored in the existing private Blob store (`BLOB_READ_WRITE_TOKEN`) and previewed through the authenticated social asset route. Only approved revisions receive short-lived GHL transfer links.
 
 ## Background processing and recovery
 
 The existing minute-by-minute `/api/social-sync/` cron handles generation independently of GHL transfers. It runs one generation step at a time; carousel images are saved one by one. Users can leave the page and return to generation history.
 
-Paid requests disable automatic SDK retries. Generation references and plans are saved before subsequent steps. Revision claims and leases prevent duplicate execution. Interrupted starts with an unknown provider outcome are held for checking rather than repeated. Failed jobs with a saved plan, asset or video operation offer **Resume saved generation** without starting another paid generation.
+Paid requests disable automatic SDK retries. Plans and generated assets are saved before subsequent steps. Revision claims and leases prevent duplicate execution. Interrupted starts with an unknown provider outcome are held for checking rather than repeated. Failed image/plan jobs with a saved plan or asset offer **Resume saved generation** without starting another paid generation.
 
-The requesting account and AI permission are checked again in the worker. Media jobs reject stale drafts. Posts cannot be submitted while media generation is active. No generation job approves content, schedules posts or creates GHL records.
+The requesting account and AI permission are checked again in the worker. Media jobs reject stale drafts. Posts cannot be submitted while media generation is active. No generation job approves content, schedules posts or creates GHL records. Legacy video jobs are stopped before any provider call.
 
 ## Verification
 
