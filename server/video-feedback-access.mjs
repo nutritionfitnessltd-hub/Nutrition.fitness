@@ -1,0 +1,2 @@
+import {canReadContent,canReviewContent,reviewsKind} from './library-permissions.mjs';
+export const canRequestVideoFeedback=(data,r)=>Boolean(r)&&canReadContent(data,r)&&(canReviewContent(data,r)||r.status==='Changes requested'&&Boolean(r.fields?.videoChangeWorkflow)&&reviewsKind(data.actor,r.kind));

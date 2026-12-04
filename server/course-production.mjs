@@ -1,4 +1,5 @@
 import {videoUploadAction,requireVideoCopy} from './video-review-upload.mjs';
+import {feedbackRecord,readVideoChangeSource,saveVideoChangeRevision} from './video-feedback-worker.mjs';
 import {launchPackParts} from './launch-packs.mjs';
 import {allRows} from './studio-store.mjs';
 import {contentWorker} from './studio-worker-content.mjs';
@@ -14,11 +15,11 @@ function link(raw,host,prefix){let u;try{u=new URL(raw);}catch{throw new HttpErr
 export async function productionAction(req,input,{env,api,index}){
  requireSecret(req,env.NUFI_COURSE_PRODUCTION_TOKEN);
  if(!input||typeof input!=='object'||Array.isArray(input))throw new HttpError(400,'Supply a production action.');
- if(['video-upload-token','video-upload-confirm'].includes(input.action))return videoUploadAction(input,env,index);
+ if(['video-upload-token','video-upload-confirm'].includes(input.action)){const revisionItem=await feedbackRecord(api,input.sourceId);return videoUploadAction(input,env,index,{revisionItem});}
  if(input.action==='status')return {connected:true,store:'Nutrition.Fitness Studio',publishing:false};
  if(input.action==='queue'){
   if(!['courses','other'].includes(input.scope)||!Number.isInteger(input.offset??0)||(input.offset??0)<0||!Number.isInteger(input.limit??10)||(input.limit??10)<1||(input.limit??10)>10)throw new HttpError(400,'Choose courses or other and a page of at most ten items.');
-  const rows=await allRows(api,itemTable+'?select=id,payload,revision,updated_at&order=id');
+  const rows=await allRows(api,itemTable+'?select=id,payload,revision,updated_at&order=id&id=not.like.studio:video-feedback:*');
   const records=rows.filter(r=>r.payload).map(r=>({...r.payload,id:r.id,revision:r.revision,updatedAt:r.updated_at}));
   const byId=new Map(records.map(r=>[r.id,r])),sources=new Map(index.records.map(r=>[r.id,r]));
   const items=input.scope==='courses'?index.records.filter(r=>r.group==='Courses').map(source=>({sourceId:source.id,title:source.title,source,draft:records.find(r=>r.id===productionDraftId(source.id))||null})):
@@ -27,6 +28,8 @@ export async function productionAction(req,input,{env,api,index}){
   return {scope:input.scope,items:items.slice(offset,offset+limit),total:items.length,nextOffset:offset+limit<items.length?offset+limit:null};
  }
  if(!['source','save-draft','read-draft'].includes(input.action))throw new HttpError(400,'Unsupported production action.');
+ if(input.action==='source'||input.action==='read-draft'){const revision=await readVideoChangeSource(api,input.sourceId);if(revision)return revision;}
+ if(input.action==='save-draft'){const revision=await saveVideoChangeRevision(input,api,env);if(revision)return revision;}
  const source=index.records.find(r=>r.id===input.sourceId&&r.group==='Courses');if(!source)throw new HttpError(404,'Choose an existing course source.');
  const id=productionDraftId(source.id),read=async()=>{const rows=await api(itemTable+'?id=eq.'+encodeURIComponent(id)+'&select=id,payload,revision&limit=1',{service:true});return rows[0]||null;};
  const current=await read();

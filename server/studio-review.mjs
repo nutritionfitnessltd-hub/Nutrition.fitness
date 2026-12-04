@@ -1,5 +1,7 @@
 import {isSocialPost,socialReviewPreview} from './social-schedule.mjs';
 import {hasReadyVideo} from './review-policy.mjs';
+import {awaitsVideoRevision} from './video-change-policy.mjs';
+import {resolveVideoFeedbackAfterApproval} from './video-feedback-worker.mjs';
 import {offeringPanel} from './offering-review.mjs';
 import {productionRowLinks} from './studio-production-tracker.mjs';
 import {checkedVideo} from './production-video.mjs';
@@ -75,6 +77,7 @@ async function sendFeedback(r,entry,data,api,env,fetcher){
 
 export async function reviewDecision(params,f,data,api,env={},fetcher=fetch){
  const r=data.byId.get(params.get('id'));
+ if(f.decision==='approve'&&awaitsVideoRevision(r))throw new HttpError(409,'Changes are still requested. Wait for the revised video before approving.');
  if(!canReviewContent(data,r))throw new HttpError(403,'Only the administrator or a designated reviewer can review this submitted content.');
  if(r.kind==='ebook'&&(f.action!=='review-decision'||r.status!=='In review'||!['approve','changes'].includes(f.decision)))throw new HttpError(403,'Open an active book review to approve or request changes.');
  const admin=data.actor.role==='admin';
@@ -115,6 +118,7 @@ export async function reviewDecision(params,f,data,api,env={},fetcher=fetch){
   const saved=await persistDecision(api,data.actor,next,r.revision);next={...next,revision:saved.revision};
  }
  const entry=next.reviewFeedback.find(e=>e.id===f.reviewId);
+ if(entry.decision==='approve')await resolveVideoFeedbackAfterApproval(api,next).catch(()=>{});
  if(entry.decision==='changes')next=await sendFeedback(next,entry,data,api,env,fetcher);
  data.reviewedNow=r.id;
  return {section:'review-preview',id:r.id,reviewed:entry.decision,record:next};

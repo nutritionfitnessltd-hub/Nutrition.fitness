@@ -1,3 +1,5 @@
+import {canRequestVideoFeedback} from './video-feedback-access.mjs';
+import {awaitsVideoRevision} from './video-change-policy.mjs';
 import {productionItemProgress,productionItemProgressHtml,latestProductionProgress} from './production-item-progress.mjs';
 import {backgroundJobPanel} from './background-jobs.mjs';
 import {checkedVideo} from './production-video.mjs';
@@ -59,8 +61,8 @@ export function productionRowLinks(row,data,{pilot=false,working=false}={}){
  const r=row.record;if(!r){try{const u=new URL(row.sourceUrl);if(u.protocol==='https:'&&['www.dropbox.com','dropbox.com','nutritionfitness.sharepoint.com'].includes(u.hostname))return '<div class="studio-actions tracker-file-actions"><a class="btn" href="'+esc(u.href)+'" target="_blank" rel="noopener noreferrer">Original source</a></div>';}catch{}return '';}
  const files=(r.fields?.production?.files||[]).filter(f=>f.bytes>0&&/^[a-f0-9]{64}$/.test(f.sha256||'')&&productionFileUrl(f.url));
  // Supporting exports stay on the asset page instead of duplicating row actions.
- const video=checkedVideo(r),canApprove=!pilot&&!working&&row.status==='Awaiting review'&&r.status!=='Approved'&&canReviewContent(data,r);
- const links=video&&canReadContent(data,r)?['<a class="btn" data-production-video data-video-can-request="'+(canReviewContent(data,r)?'true':'false')+'" data-video-title="'+esc(r.title)+'" data-video-src="'+url('video-source',{id:r.id,sha:video.sha256,revision:r.revision})+'" href="'+esc(productionFileUrl(video.url))+'" target="_blank" rel="noopener noreferrer" title="'+esc((pilot||working?'Previous export; replacement in progress. ':'')+(video.name||'Checked video export'))+'">Open video</a>']:[];
+ const video=checkedVideo(r),canApprove=!pilot&&!working&&!awaitsVideoRevision(r)&&row.status==='Awaiting review'&&r.status!=='Approved'&&canReviewContent(data,r);
+ const links=video&&canReadContent(data,r)?['<a class="btn" data-production-video data-video-can-request="'+(canRequestVideoFeedback(data,r)?'true':'false')+'" data-video-title="'+esc(r.title)+'" data-video-src="'+url('video-source',{id:r.id,sha:video.sha256,revision:r.revision})+'" href="'+esc(productionFileUrl(video.url))+'" target="_blank" rel="noopener noreferrer" title="'+esc((pilot||working?'Previous export; replacement in progress. ':'')+(video.name||'Checked video export'))+'">Open video</a>']:[];
  if(canApprove&&files.length){
   const approval=form('review-decision',hidden('revision',r.revision)+hidden('decision','approve')+hidden('reviewId',randomUUID())+(video?hidden('videoSha256',video.sha256)+(r.source?.needsChecking?'<label class="video-source-check"><input type="checkbox" name="sourceChecked" value="yes" data-video-source-check required> I have checked this video against the original source.</label>':''):''),{section:'review-preview',id:r.id,...(video?{fragment:'1'}:{})},'Approve',video?'data-video-approval':'');
   if(video&&links.length)links.push('<div data-video-approval-source hidden>'+approval+'</div>');else if(!video)links.unshift(approval);

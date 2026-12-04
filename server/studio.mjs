@@ -181,7 +181,7 @@ export async function handleStudio(req,res,{params,actor,api,load,env,fetcher=fe
     [data,meta]=await Promise.all([studioData(api,actor,load),displayEntry(env,'shelves').catch(()=>({}))]);
     res.setHeader('Server-Timing','workspace;dur='+(performance.now()-dataStarted).toFixed(1));
     if(section==='social-studio'){const body=await socialCreativeRequest(req,res,{params,data,api,env});if(typeof body==='string')return write(res,200,body,section,actor,meta);return;}
-    if(section==='video-feedback'){const body=await videoFeedbackRequest(req,res,{params,data,api});if(typeof body==='string')return write(res,200,body,section,actor,meta);return;}
+    if(section==='video-feedback'){const body=await videoFeedbackRequest(req,res,{params,data,api,env,fetcher});if(typeof body==='string')return write(res,200,body,section,actor,meta);return;}
     if(section==='social'){res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; worker-src 'self' blob:; connect-src 'self' https://vercel.com/api/blob https://vercel.com/api/blob/ https://*.private.blob.vercel-storage.com; style-src 'self'; img-src 'self' data: blob:; media-src 'self'; font-src 'self' blob:; frame-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");const body=await socialRequest(req,res,{params,data,api,env});if(typeof body==='string')return write(res,200,body,'social',actor,meta);return;}
     if(req.method==='POST'&&['people-task-create','people-task-edit','role-task-save','role-task-toggle'].includes(f.action)){
       const next=await peopleTaskAction(f,data,api);res.statusCode=303;res.setHeader('Location',url(next.section,next).replaceAll('&amp;','&'));return res.end();
