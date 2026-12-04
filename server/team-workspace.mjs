@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { brandPage } from './studio-brand.mjs';
+import { brandPackButton, brandPage } from './studio-brand.mjs';
 import { canAccess } from './library-permissions.mjs';
 import { HttpError } from './platform.mjs';
 import { cleanText } from './studio-model.mjs';
@@ -13,12 +13,13 @@ const card=(title,note,section,values={})=>'<a class="studio-card" href="'+url(s
 export function assetsPage(data){
   return heading('Assets','Create content and find the materials your team uses.')+'<div class="studio-cards">'+
     (canAccess(data.actor,'studio')?card('Content Studio','Create, edit and review content.','create'):'')+
-    (canAccess(data.actor,'library')?card('Content Library','Browse and reuse your content.','library')+card('Exercise videos','Individual movements, demonstrations and video reviews.','exercise-videos')+card('Workout videos','Complete sessions, circuits and workout programmes.','workout-videos')+card('Products','Supplements, physical products, ads and creative assets.','products')+card('Brand & Media','Brand guidance, images and supporting files.','brand-media'):'')+
+    (canAccess(data.actor,'library')?card('Content Library','Browse and reuse your content.','library')+card('Exercise videos','Individual movements, demonstrations and video reviews.','exercise-videos')+card('Workout videos','Complete sessions, circuits and workout programmes.','workout-videos')+card('Products','Supplements, physical products, ads and creative assets.','products'):'')+
+    card('Brand & Media','Download the current logos and icons.','brand-media')+
     '</div>'+(canAccess(data.actor,'originals')?'<section class="panel"><h2>Originals</h2><p>Your source collections and reference materials.</p>'+button('Browse originals',url('archive'))+'</section>':'');
 }
 export function brandMediaPage(data){
   if(data.actor.role==='admin'||canAccess(data.actor,'shared_library'))return brandPage(data);
-  return heading('Brand & Media','Your official brand assets.')+'<p>Ask your administrator to enable Shared content & brand assets to view the logo, fonts, colours and brand guide.</p>';
+  return heading('Brand guide','Download the current Nutrition.Fitness logos and white-background icons.',brandPackButton());
 }
 export function workspaceArchive(params,data){
   const tab=params.get('tab')||(canAccess(data.actor,'originals')?'originals':'content');
