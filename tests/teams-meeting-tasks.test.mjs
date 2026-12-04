@@ -50,8 +50,8 @@ test('other organisers, old transcripts and unfinished meetings never reach AI',
  await runTeamsMeetings({...f,env,now});assert.equal(f.tasks.size,0);assert.equal(f.counts().extractions,0);assert.equal(f.counts().contents,0);
 });
 test('metadata supplies the end time when the organiser export omits it',async()=>{
- const f=fixture();f.graph.list=async()=>[{...transcript(),endDateTime:null}];f.graph.metadata=async()=>({endDateTime:transcript().endDateTime,callId:'call-1'});
- await runTeamsMeetings({...f,env,now});assert.equal(f.tasks.size,1);
+ const f=fixture();let reads=0;f.graph.list=async()=>[{...transcript(),endDateTime:null}];f.graph.metadata=async()=>{reads++;return {endDateTime:transcript().endDateTime,callId:'call-1'};};
+ await runTeamsMeetings({...f,env,now});assert.equal(f.tasks.size,1);await runTeamsMeetings({...f,env,now});assert.equal(reads,1);
 });
 test('unclear owner goes to James and an unspecified deadline stays blank',async()=>{
  const f=fixture();f.extract=async()=>[{...action,assigneeId:null,dueDate:null}];await runTeamsMeetings({...f,env,now});const task=[...f.tasks.values()][0];assert.equal(task.staff_id,james);assert.equal(task.due_date,null);assert.match(task.instructions,/Owner was not clear/);
