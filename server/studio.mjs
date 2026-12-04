@@ -305,7 +305,7 @@ export async function handleStudio(req,res,{params,actor,api,load,env,fetcher=fe
       if(f.action?.startsWith('product-')){
         const next=await changeProducts(params,f,data,api);res.statusCode=303;res.setHeader('Location',url(next.section,next).replaceAll('&amp;','&'));return res.end();
       }
-      if(['teams-meetings-check','teams-meetings-test','teams-meetings-toggle'].includes(f.action)){await teamsMeetingAction(f,data,api,env,fetcher);res.statusCode=303;res.setHeader('Location',url('connections').replaceAll('&amp;','&')+'#teams-meetings');return res.end();}
+      if(['teams-meetings-check','teams-meetings-test','teams-meetings-toggle','teams-meetings-recording-check','teams-meetings-recording-toggle'].includes(f.action)){await teamsMeetingAction(f,data,api,env,fetcher);res.statusCode=303;res.setHeader('Location',url('connections').replaceAll('&amp;','&')+'#teams-meetings');return res.end();}
       if(f.action==='ghl-social-connect'){await connectSocial(f,data,api,env);res.statusCode=303;res.setHeader('Location',url('connections').replaceAll('&amp;','&'));return res.end();}
       if(f.action?.startsWith('ghl-sync-')){await saveNewsletterConnection(f,data,api,env,fetcher);res.statusCode=303;res.setHeader('Location',url('connections').replaceAll('&amp;','&'));return res.end();}
       if(f.action==='project-template-save'){const next=await saveProjectTemplate(f,data,api);res.statusCode=303;res.setHeader('Location',url(next.section,next).replaceAll('&amp;','&'));return res.end();}

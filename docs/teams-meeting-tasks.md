@@ -1,5 +1,15 @@
 # Automatic Teams meeting tasks
 
+## Automatic recording and transcription
+
+The separate opt-in `private:teams-auto-recording` configuration is disabled unless an administrator enables it in Connections. The same five-minute cron scans James's next 90 days of primary-calendar events, requesting only organiser, Teams join link, start time and cancellation metadata. It accepts future scheduled Teams meetings only, resolves each join link under James's user ID, verifies the online meeting organiser a second time, patches only `recordAutomatically`, `allowRecording` and `allowTranscription` to true, then reads the settings back. Other organisers, past/cancelled events and channel meetings are skipped. Duplicate series links are checked once. No calendar events or invitations are modified.
+
+This requires `OnlineMeetings.ReadWrite.All` application permission with admin consent, restricted by the existing James-only Teams application access policy. Calendar discovery requires a separate Exchange **Application Calendars.Read** RBAC grant scoped solely to James's mailbox; do not grant tenant-wide Entra calendar permissions. Verify the app is in scope for James and out of scope for another mailbox using `Test-ServicePrincipalAuthorization`. This calendar grant is independent of the Teams access policy.
+
+Microsoft's AutoRecording meeting policy only exposes the per-meeting option; it does not default ordinary meetings to recording. The automation enables the option before the start, so meetings created and started between cron checks can be missed. It saves video/audio recordings as well as transcripts. Pausing prevents future settings changes and does not undo already configured meetings. It re-enables the flags when an organiser turns them off; pause the automation before making such an exception. Scans stop at 50 distinct links or a 45-second processing budget and show a retryable attention status rather than claiming completion.
+
+Live verification must check calendar access, a meeting's settings after the patch, and eventual recording/transcript production when the meeting actually runs. Synthetic tests alone do not establish that a recording was produced.
+
 The five-minute `/api/teams-meeting-sync/` cron uses the existing Microsoft application credentials (`EXCHANGE_*`) and existing `OPENAI_API_KEY`. It accepts only the cron secret and rejects browser origins. Connections provides administrator-only access checks, a synthetic extraction test (no task writes), and pause/resume controls.
 
 Scope is fixed to scheduled non-channel meetings organised by `james@nutrition.fitness`, Microsoft user `0f0590a2-6f91-44e8-8bb3-8912a46ffe4b`. It does not import ad hoc calls, channel meetings or other organisers. Teams must produce a transcript; this integration does not start recordings or enable transcription. Only transcripts created after activation are imported. The cron revisits the last seven days, processes one transcript per run, and waits for Microsoft’s `endDateTime` plus two minutes. When the organiser export omits the end time, it fetches transcript metadata before continuing.
