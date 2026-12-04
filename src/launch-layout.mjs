@@ -8,7 +8,6 @@ export function compileLaunchLayout(html,route,now=Date.now()){
  const preview=html.indexOf('<div class="preview-bar">'),header=html.indexOf('<header class="site-header">');
  if(preview<0||header<preview)throw new Error(`Base header contract changed: ${route}`);
  html=html.slice(0,preview)+html.slice(header);
- html=html.replace('<meta name="theme-color" content="#faf6ef">','<meta name="theme-color" content="#ffffff">');
  html=html.replace('</head>','<link rel="stylesheet" href="/launch.css"><link rel="stylesheet" href="/product-layout.css"><script type="module" src="/launch.mjs"></script><link rel="stylesheet" href="/form-modals.css"><script type="module" src="/form-modals.mjs"></script><link rel="stylesheet" href="/finder-personality.css"></head>');
  if(/^\/(?:login|register|forgot-password|reset-password|account|admin)(?:\/|$)/.test(route)){
   html=html.replace('<script type="module" src="/food.mjs"></script>','');

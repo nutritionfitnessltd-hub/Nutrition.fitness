@@ -44,7 +44,7 @@
 .kc-hero-photo-main img{aspect-ratio:1.4;border-radius:18px 18px 50px 18px}
 .kc-hero-photo-small{position:absolute;left:0;bottom:2px;width:44%;transform:rotate(-5deg);border:6px solid white;border-radius:15px;box-shadow:0 6px 18px #092a3e14}
 .kc-hero-photo-small img{aspect-ratio:1.1;border-radius:9px}
-.kc-photo-note{position:absolute;right:14px;bottom:14px;max-width:calc(100% - 28px);margin:0;padding:8px 13px 5px;background:#fffdf5;color:var(--ink);font-size:22px;transform:rotate(-3deg);box-shadow:0 2px 7px #092a3e14;border-radius:2px}
+.kc-photo-note{position:absolute;right:14px;bottom:14px;max-width:calc(100% - 28px);margin:0;padding:8px 13px 5px;background:#ffffff;color:var(--ink);font-size:22px;transform:rotate(-3deg);box-shadow:0 2px 7px #092a3e14;border-radius:2px}
 .kc-hero-photo-main .kc-photo-note{top:14px;bottom:auto;right:-9px;max-width:205px}
 .kc-hero-photo-small .kc-photo-note{font-size:18px;right:6px;bottom:-12px;max-width:calc(100% - 12px);white-space:normal}
 .kc-hero-photo-aside{position:absolute;right:5px;bottom:-15px;font-size:23px;transform:rotate(3deg);margin:0}
