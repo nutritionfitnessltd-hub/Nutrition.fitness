@@ -1,4 +1,5 @@
 /* White surfaces, quiet borders and one brand accent for the team workspace. */
+.studio{--team-blue:#2982a4;--team-green:#3f7a52;--team-coral:#b85f61;--team-purple:#8658a6}
 .studio{background:#fff;--line:#e2e8ee;--ink:#152b3c;--muted:#607180}
 .studio .workspace,.studio .side,.studio .top,.studio .panel,
 .studio .people-task-modal,.studio .people-task-modal>header,
@@ -29,6 +30,44 @@
 .studio .worker-initial,.studio .dashboard-worker:nth-child(n) .worker-initial{background:#f4f7fa;color:var(--teal)}
 .studio .message-hint,.studio .message-empty,.studio .message-compose blockquote,
 .studio .project-report,.studio .studio-chosen-build{background:#f7f9fb;border-color:var(--line)}
+
+/* Compact approved banner; live work controls remain separate and usable. */
+.studio .team-space-banner{display:block;padding:0;overflow:hidden}
+.team-banner-heading{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.team-banner-image{display:block;width:100%;height:auto;max-height:280px;object-fit:contain}
+.team-banner-mobile{display:none}
+.team-banner-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:18px;padding:16px 24px;border-top:1px solid var(--line)}
+.team-banner-toolbar .studio-actions{align-items:center}
+.studio .team-banner-toolbar .team-pulse{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:0 1 380px;gap:10px;padding:0;border:0;border-radius:0}
+.studio .team-banner-toolbar .team-pulse a{padding:8px 12px;gap:1px}
+.team-banner-toolbar .team-pulse strong{font-size:22px}
+.studio .team-pulse-counts .pulse-progress{border-top:3px solid var(--team-blue)}
+.studio .team-pulse-counts .pulse-attention{border-top:3px solid var(--team-coral)}
+.studio .team-pulse-counts .pulse-completed{border-top:3px solid var(--team-green)}
+.studio .dashboard-overview a:first-child{border-left:3px solid var(--team-blue)}
+.studio .dashboard-overview a:nth-child(2){border-left:3px solid var(--team-purple)}
+.studio .dashboard-overview a:nth-child(3){border-left:3px solid var(--team-green)}
+.studio .project-metric{border-top:3px solid var(--team-blue)}
+.studio .project-metric:nth-child(2){border-top-color:var(--team-purple)}
+.studio .project-metric:nth-child(3){border-top-color:var(--team-coral)}
+.studio .project-metric:nth-child(4){border-top-color:var(--team-green)}
+.studio .team-area-library{border-top:3px solid var(--team-green)}
+.studio .team-area-originals{border-top:3px solid var(--team-blue)}
+.studio .team-area-studio{border-top:3px solid var(--team-purple)}
+.studio .team-area-work{border-top:3px solid var(--team-coral)}
+.studio .tabs a[aria-current]{box-shadow:inset 0 -2px var(--team-blue)}
+@media(max-width:650px){
+ .team-banner-image{display:none}
+ .team-banner-mobile{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:12px;align-items:center;padding:20px 16px}
+ .team-banner-mobile img{display:block;width:130px;height:auto;max-width:100%}
+ .team-banner-mobile h2{font-size:23px;line-height:1.2;margin:8px 0}
+ .team-banner-mobile p{font-size:13px;color:var(--muted);margin:0}
+ .team-banner-mobile .studio-eyebrow{font-size:10px;letter-spacing:.04em}
+ .team-banner-toolbar{padding:14px 16px;gap:14px}
+ .team-banner-toolbar .studio-actions{width:100%}
+ .team-banner-toolbar .studio-actions .btn,.team-banner-toolbar .studio-actions button{font-size:13px;padding:9px 12px}
+ .studio .team-banner-toolbar .team-pulse{flex-basis:100%}
+}
 
 /* Full-screen task editing, with a scrolling form and always-visible actions. */
 .studio .people-task-modal{inset:0;margin:0;width:100vw;max-width:none;height:100dvh;max-height:none;border:0;border-radius:0;overflow:hidden;box-shadow:none}
