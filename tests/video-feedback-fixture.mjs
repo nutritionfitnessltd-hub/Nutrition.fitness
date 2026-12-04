@@ -1,0 +1,12 @@
+export const sha='a'.repeat(64),newSha='b'.repeat(64),jpeg='data:image/jpeg;base64,/9j/2Q==';
+export const record=()=>({id:'worker:content-manager:sumo-squat',kind:'asset',title:'Sumo squat',revision:3,status:'Approved',approval:{revision:3,by:'owner'},workerId:'imogen',fields:{body:'Keep this original body.',production:{files:[{url:'https://nutritionfitness.sharepoint.com/sites/Nutrition.fitness/Shared%20Documents/Content%20Library/Exercises/Sumo%20squat/Sumo%20squat.mp4',name:'Sumo squat.mp4',bytes:100,sha256:sha}]}}});
+export const input=()=>({requestId:'00000000-0000-4000-8000-000000000001',recordId:record().id,videoSha256:sha,recordRevision:3,seconds:12.3,notes:'Remove the lime arrow.',screenshot:jpeg});
+export const data=items=>({actor:{role:'admin',id:'owner',name:'James'},byId:new Map(items.map(r=>[r.id,r])),items,assigned:new Set()});
+export function fixture(){const saved=new Map([[record().id,{id:record().id,payload:record(),revision:3}]]),calls=[];
+ const api=async(path,o)=>{calls.push({path,o});if(path.includes('/rpc/')){const p=o.payload,old=saved.get(p.item);if((old?.revision||0)!==p.expected)return [];const row={id:p.item,payload:structuredClone(p.document),revision:p.expected+1};saved.set(p.item,row);return [row];}
+ if(path.includes('id=eq.')){const id=decodeURIComponent(path.split('id=eq.')[1].split('&')[0]);return [saved.get(id)].filter(Boolean);}
+ if(path.includes('id=like.studio:video-feedback:')){let rows=[...saved.values()].filter(r=>r.payload.kind==='video-feedback');if(path.includes('recordId=eq.')){const item=decodeURIComponent(path.split('recordId=eq.')[1].split('&')[0]);rows=rows.filter(r=>r.payload.fields.recordId===item);}if(path.includes('title:payload->title'))return rows.map(r=>({id:r.id,revision:r.revision,title:r.payload.title,...r.payload.fields,screenshot:undefined}));return rows;}
+ return [];};return {api,saved,calls,current:()=>{const r=saved.get(record().id);return {...r.payload,revision:r.revision};}};
+}
+export const response=()=>({headers:{},setHeader(k,v){this.headers[k]=v;},end(body){this.body=body;}});
+export function hq(){const tasks=[],calls=[];return {tasks,calls,fetcher:async(url,o={})=>{calls.push({url,o});if(url.includes('nutrition-studio'))return {ok:true,json:async()=>({workers:{imogen:{employeeId:'employee:imogen',active:true,paused:false}},queueEnabled:true})};if(o.method==='POST'){const task=JSON.parse(o.body);if(!tasks.some(t=>t.id===task.id))tasks.push({...task,status:'queued'});return {ok:true,json:async()=>({ok:true})};}return {ok:true,json:async()=>({tasks})};}};}

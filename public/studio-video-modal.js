@@ -12,7 +12,7 @@ function openVideo(link){
  const end=()=>{if(state.busy)return;dialog.close();};close.addEventListener('click',end);dialog.addEventListener('cancel',event=>{if(state.busy)event.preventDefault();});
  dialog.addEventListener('click',event=>{if(event.target!==dialog)return;const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)end();});
  dialog.addEventListener('close',()=>{video.pause();video.removeAttribute('src');video.load();dialog.remove();document.body.classList.remove('video-review-open');active=null;link.focus();});
- const enableApproval=()=>{if(!approve||state.busy)return;approve.disabled=!state.finished||Boolean(sourceCheck&&!sourceCheck.checked);if(state.finished)status.textContent=approve.disabled?'Video finished. Confirm the source check below to enable approval.':'Video finished. You can now approve this saved version.';};
+ const enableApproval=()=>{if(!approve||!state.form||!state.approve||state.busy)return;approve.disabled=!state.finished||Boolean(sourceCheck&&!sourceCheck.checked);if(state.finished)status.textContent=approve.disabled?'Video finished. Confirm the source check below to enable approval.':'Video finished. You can now approve this saved version.';};
  sourceCheck?.addEventListener('change',enableApproval);
  video.addEventListener('ended',()=>{state.finished=true;enableApproval();});
  video.addEventListener('error',()=>{state.finished=false;if(approve)approve.disabled=true;status.textContent='The video could not load. Close the player and try again. Approval stays disabled.';});

@@ -1,0 +1,1 @@
+export const awaitsVideoRevision=record=>record?.fields?.videoChangeWorkflow?.state==='Changes requested';

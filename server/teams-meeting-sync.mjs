@@ -51,11 +51,13 @@ export async function runTeamsMeetings({api,env,fetcher=fetch,now=new Date(),che
   for(const t of transcripts.sort((a,b)=>Date.parse(a.createdDateTime)-Date.parse(b.createdDateTime))){
    if(handled>=1)break;
    if(t.meetingOrganizer?.user?.id!==teamsOrganiser.id||!Number.isFinite(Date.parse(t.createdDateTime))||Date.parse(t.createdDateTime)<Date.parse(config.activatedAt))continue;
+   const receiptId=receiptPrefix+hash(teamsOrganiser.id+'|'+t.id),prior=await receipt(api,receiptId);
+   if(prior?.status==='complete'||prior?.status==='processing'&&Date.parse(prior.leaseUntil)>+now||Date.parse(prior?.retryAfter)>+now)continue;
    // Never read or extract a transcript until Microsoft reports it has ended.
    if(!t.endDateTime&&client.metadata){const metadata=await client.metadata(t);t.endDateTime=metadata.endDateTime;t.callId=metadata.callId||t.callId;}
    if(!Number.isFinite(Date.parse(t.endDateTime))||Date.parse(t.endDateTime)>+now-120000)continue;
    if(!(await readTeamsConfig(api))?.enabled)break;
-   const receiptId=receiptPrefix+hash(teamsOrganiser.id+'|'+t.id),claim=await claimReceipt(api,receiptId,now);if(!claim)continue;handled++;
+   const claim=await claimReceipt(api,receiptId,now);if(!claim)continue;handled++;
    try{
     const callKey='meeting:'+hash(t.meetingId+'|'+(t.callId||t.id));
     const existing=await api('/rest/v1/nufi_library_tasks?select=id,title,instructions&instructions=like.*teams-meeting-'+callKey.slice(8)+'*',service);

@@ -72,9 +72,9 @@ const routes = {
   'product-image':['library'],
   'product-figures':['library'],
   'recipe-staging-image':['library'],
-  'brand-file': ['shared_library'],
+  'brand-file': ['shared_library'], 'brand-pack': [],
   collection: ['library'], task: ['work'], 'task-asset-file': ['library'], suppliers: ['library'], supplier: ['library'], products: ['library'], product: ['library'], 'product-creatives': ['library'], 'product-asset': ['library'], 'product-file': ['library'], 'product-upload': ['library'],
-  'shiny-things': ['library'], home: [], 'team-work': [], assets: [], 'brand-media': ['library'], 'workspace-archive': [], library: ['library'], exercises: ['library'], item: ['library'], history: ['library'], 'review-history': ['work','library'],
+  'shiny-things': ['library'], home: [], 'team-work': [], assets: [], 'brand-media': [], 'workspace-archive': [], library: ['library'], exercises: ['library'], item: ['library'], history: ['library'], 'review-history': ['work','library'],
   'book-file': ['library'], 'article-image': ['library'], 'article-preview': ['library'], 'newsletter-preview': ['library'], 'newsletter-html': ['library'], 'mealplan-image': ['library'],
   archive: ['originals'], create: ['studio'], new: ['studio'], import: ['studio', 'originals'],
   builder: ['studio'], 'worker-requests': ['studio'], projects: ['work'], project: ['work'],
@@ -83,7 +83,7 @@ const routes = {
 };
 const actions = {
  'creative-resume':['library','edit','ai'],'creative-create':['library','edit'],'creative-save':['library','edit'],'creative-generate':['library','edit','ai'],'creative-media':['library','edit','ai'],'creative-check-connection':['library','edit','ai'],
- 'video-feedback-create':['library'],'video-feedback-status':['library'],
+ 'video-feedback-create':['library'],'video-feedback-retry':['library'],
   'newsletter-calendar-save':['library','edit'],'social-save':['library','edit'],'social-submit':['library','edit'],'social-remove-file':['library','edit'],'social-file-token':['library','edit'],'social-file-upload':['library','edit'],'social-file-save':['library','edit'],'social-decision':['library','work'],'social-deliver':['library','work'],
   'message-create':[], 'message-send':[], 'message-edit':[], 'message-delete':[], 'message-restore':[], 'message-members':[], 'message-preferences':[], 'message-read':[], 'message-file-save':[], 'message-file-upload':[],
   'recipe-photo-review':['library','edit'],
