@@ -5,6 +5,7 @@
   "outputDirectory": "dist",
   "trailingSlash": true,
   "functions": {
+    "api/teams-meeting-sync.js": {"maxDuration":300},
     "api/daily-brief-sync.js": {
       "maxDuration": 300,
       "regions": ["lhr1"]
@@ -115,6 +116,7 @@
     "NUFI_AUTH_CAPTCHA_READY": "false"
   },
   "crons": [
+    {"path":"/api/teams-meeting-sync/","schedule":"*/5 * * * *"},
     {
       "path": "/api/daily-brief-sync/",
       "schedule": "0,15,30,45 7,8 * * 1-5"
